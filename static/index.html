@@ -1328,7 +1328,7 @@ function renderPara(t,M,rin){
     let x=esc(t.slice(a,b));
     if(pap){ const nR=(BOOK.refs||[]).length;      // 論文的引用編號：淡一點；參考文獻對得到的可以點（跳出那篇文章的資料）
       const ok=n=>n.length&&nR&&n.every(k=>k>0&&k<nR);
-      x=x.replace(/([a-z]?m)?([⁰¹²³⁴⁵⁶⁷⁸⁹][⁰¹²³⁴⁵⁶⁷⁸⁹⁻,–-]*)/g,(all,unit,m)=>{ if(unit&&/^(c|m|k)?m$/.test(unit)&&/^[²³]$/.test(m)) return all; const c=m.replace(/[,–-]+$/,''), n=citeNums(c);
+      x=x.replace(/([a-z]?m)?([⁰¹²³⁴⁵⁶⁷⁸⁹][⁰¹²³⁴⁵⁶⁷⁸⁹⁻˒,–-]*)/g,(all,unit,m)=>{ if(unit&&/^(c|m|k)?m$/.test(unit)&&/^[²³]$/.test(m)) return all; const c=m.replace(/[˒,–-]+$/,''), n=citeNums(c);
         return (unit||'')+`<span class="cite"${ok(n)?` data-cite="${n.join(',')}" role="button" tabindex="0"`:''}>${c}</span>`+m.slice(c.length); });
       if(nR) x=x.replace(/\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\]/g,(all,c)=>{ const n=citeNums(c); return ok(n)?`<span class="cite cb" data-cite="${n.join(',')}" role="button" tabindex="0">${all}</span>`:all; }); }
     if(rin&&b<=rin) x=`<span class="rin${b===rin?' rlast':''}${/[a-z]/.test(t.slice(0,rin))?'':' caps'}${b===rin&&/[:.]/.test(t[rin]||'')?' punct':''}">${x}</span>`; const u=U.find(u=>u[0]<=a&&u[1]>=b), r=H.find(r=>r[0]<=a&&r[1]>=b);
@@ -1412,21 +1412,22 @@ function detectPaper(){ const P=(BOOK.pages||[]).slice(0,3).flat().filter(isTxt)
   if(P.some(t=>/^(introduction|background|methods)$/i.test(t.trim()))) sc++;
   if(P.some(t=>/\b(et al\.|randomi[sz]ed|meta-analysis|systematic review|cohort|confidence interval|journal)\b/i.test(t))) sc+=.5;
   BOOK.paper=sc>=2.5;
-  BOOK.refAt=null; if(BOOK.paper) for(let p=0;p<(BOOK.pages||[]).length&&!BOOK.refAt;p++) (BOOK.pages[p]||[]).forEach((t,i)=>{ if(!BOOK.refAt&&isTxt(t)&&/^(references|bibliography|literature cited)$/i.test(t.trim())&&p>0) BOOK.refAt=[p,i]; });
+  BOOK.refAt=null; if(BOOK.paper) for(let p=0;p<(BOOK.pages||[]).length&&!BOOK.refAt;p++) (BOOK.pages[p]||[]).forEach((t,i)=>{ if(!BOOK.refAt&&isTxt(t)&&/^(references|bibliography|literature cited|works cited|notes|endnotes|references and notes)$/i.test(t.trim())&&p>0) BOOK.refAt=[p,i]; });
   BOOK.refs=buildRefs(); }
 // 參考文獻清單：「1. Kosiborod M…」有編號的照編號；只剩「• 」的照順序編號；沒有編號開頭的那一段接到上一篇（跨欄、跨頁斷掉的）
 function buildRefs(){ const R=[], A=BOOK.refAt; if(!A) return R; let cur=0;
-  for(let p=A[0];p<BOOK.pages.length;p++) (BOOK.pages[p]||[]).forEach((t,i)=>{ if(!isTxt(t)||p===A[0]&&i<=A[1]) return; t=t.trim(); if(!t||isPMeta(t)) return;
+  for(let p=A[0];p<BOOK.pages.length;p++) (BOOK.pages[p]||[]).forEach((t,i)=>{ if(!isTxt(t)||p===A[0]&&i<=A[1]) return; t=t.trim(); if(!t||isPMeta(t)&&!/^(\[?\d{1,3}[.\]]|[•·▪])\s/.test(t)) return;     // 有 doi 的短文獻也是文獻，不是頁首雜訊
     if(/^(appendix|supplementary|supporting information|tables?|figures?)\b/i.test(t)&&t.length<40) return;
     let m=t.match(/^\[?(\d{1,3})[.\]]\s+(.*)$/), body;
-    if(m&&+m[1]>=1&&+m[1]<=cur+3) { cur=+m[1]; body=m[2]; }
+    if(m&&+m[1]>=1&&!R[+m[1]]&&/^[A-Z"“(\[]|^[a-z]{1,3}\s?[A-Z]/.test(m[2])) { cur=+m[1]; body=m[2]; }     // 雙欄排版：順序可能跳號（5、9、6…），照編號放
+    else if((m=t.match(/^[•·▪]\s+(\d{1,3})\.?\s+(?=[A-Z])(.*)$/))&&!R[+m[1]]){ cur=+m[1]; body=m[2]; }      // 「• 12 Smith J…」：圓點後面還有編號
     else if(/^[•·▪]\s+/.test(t)){ cur++; body=t.replace(/^[•·▪]\s+/,''); }
     else { if(cur&&R[cur]&&R[cur].t.length<1200) R[cur].t+=' '+t; return; }
     // 一段裡面擠了好幾篇（「… 2017;5:12. 7. Smith J, …」）：照下一個編號切開
     for(;;){ const k=body.search(new RegExp('\\s'+(cur+1)+'\\.\\s+(?=[A-Z])')); if(k<20) break; R[cur]={t:body.slice(0,k).trim(),p}; body=body.slice(k).trim().replace(/^\d+\.\s+/,''); cur++; }
     R[cur]={t:body,p}; });
   return R; }
-const SUPD={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-'};
+const SUPD={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-','˒':','};
 function citeNums(s){ const out=[]; String(s).replace(/./g,c=>SUPD[c]!=null?SUPD[c]:c).replace(/[–—]/g,'-').split(/[,\s]+/).forEach(x=>{ const m=x.match(/^(\d{1,3})(?:-(\d{1,3}))?$/); if(!m) return; const a=+m[1], b=m[2]?+m[2]:a; if(b>=a&&b-a<=40) for(let n=a;n<=b;n++) out.push(n); }); return out; }
 const PMETA=/^(Corresponding [Aa]uthor|Correspondence|Copyright|©|doi:|DOI:|https?:\/\/|Downloaded from|This article|This is an Open Access|Received:?\s|Accepted:?\s|Published online|\(Reprinted\)|See the editorial|Address reprint|Author [Aa]ffiliations|Conflict of [Ii]nterest|Funding\/Support|Open Access|Supplemental content|Author Audio)/;
 const isPMeta=t=>{ t=t.trim(); return t.length<=400&&(PMETA.test(t)||/^[a-z0-9.-]+\.(com|org|net)$/i.test(t)||(t.length<=160&&/doi[:.]?\s*10\.\d|doi\.org\/10\./i.test(t))||/^(n engl j med|jama|eur heart j|lancet|bmj)\b.*\d{4}/i.test(t)||/Published online .*\d{4}/.test(t)&&t.length<=120); };
@@ -2135,7 +2136,7 @@ function bootStep(k,state,txt){ const ul=$('bootSteps'); if(!ul) return; let li=
 async function bootRun(){
   const box=$('boot'); let shown=0, target=8, done=false;
   const t0=Date.now(), MIN=1800;
-  const tick=()=>{ shown+=(target-shown)*(done?0.16:0.08); if(done&&target>=100&&shown>99.5) shown=100; $('bootBar').style.width=Math.max(3,shown)+'%'; $('bootPct').textContent=Math.round(shown)+'%'; if(shown<100) requestAnimationFrame(tick); };
+  const tick=()=>{ if(!$('bootBar')) return; shown+=(target-shown)*(done?0.16:0.08); if(done&&target>=100&&shown>99.5) shown=100; $('bootBar').style.width=Math.max(3,shown)+'%'; $('bootPct').textContent=Math.round(shown)+'%'; if(shown<100) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   try{ if(sessionStorage.getItem('rv.booted')){ box.remove(); try{ const x=await api.get('/api/session'); if(x.state==='blocked'||x.state==='taken') await blockScreen(x,true); }catch(e){} return sessionLoop(); } }catch(e){}
   // 1. 書庫：能不能讀、別台電腦是不是正在用

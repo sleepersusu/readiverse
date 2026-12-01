@@ -2728,6 +2728,44 @@ def session_release():
     except Exception: pass
 
 
+def colloc_worker():
+    """收藏的單字：在背景一個一個先整理好常見搭配（點開單字卡就不用等）。
+    最常忘記、最新收藏的先做；每個字間隔一下（Google Books 語料庫查太快會被擋），失敗的過一陣子再試。"""
+    time.sleep(60)
+    failed = {}
+    while True:
+        wait_session()
+        try:
+            with rv_dict.LOCK:
+                have = rv_dict._read(rv_dict.COLF(), {}) or {}
+                L = rv_dict.vocab()
+            now = time.time()
+            todo = [v for v in L if v.get('k') and len(v['k'].split()) <= 3 and v['k'] not in have
+                    and v['k'] not in rv_dict.COL_BUSY and failed.get(v['k'], 0) < now]
+            todo.sort(key=lambda v: (-(v.get('forgot') or 0), -(v.get('t') or 0)))
+        except Exception:
+            todo = []
+        if not todo:
+            time.sleep(300); continue
+        v = todo[0]
+        try:
+            rv_dict.colloc(v['w'], v.get('ctx') or '')
+            time.sleep(8)
+        except Exception as e:
+            failed[v['k']] = time.time() + 1800                    # 這個字半小時後再試
+            time.sleep(120 if '語料庫' in str(e) else 20)            # 被語料庫擋：多休息一下
+
+
+def phrase_type_worker():
+    """舊的句子收藏：背景補上種類（一次 25 句，Haiku）"""
+    time.sleep(45)
+    while True:
+        wait_session()
+        try: n = rv_dict.phrase_types_batch()
+        except Exception: n = -1
+        time.sleep(300 if n == 0 else 120 if n < 0 else 5)
+
+
 def wait_session():
     """背景工作（解析、校對、AI）：這台拿到書庫才做；別台在用時就等"""
     while SESS['state'] != 'ok': time.sleep(2)
@@ -2748,6 +2786,8 @@ def main():
     threading.Thread(target=docling_setup, daemon=True).start()
     threading.Thread(target=upd_loop, daemon=True).start()
     threading.Thread(target=sha_backfill, daemon=True).start()
+    threading.Thread(target=colloc_worker, daemon=True).start()
+    threading.Thread(target=phrase_type_worker, daemon=True).start()
     with LOCK:                                   # 上次沒做完的：接著做
         for b in load_index()['books']:
             if (b.get('ai') or {}).get('status') in ('running', 'queued'): AIQ.put(b['id'])

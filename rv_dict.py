@@ -630,6 +630,7 @@ def phrase_classify(pid):
               '  "zh": "its meaning in natural Traditional Chinese (台灣用語)",\n'
               '  "pattern": "the reusable pattern, e.g. \'take + sth + for granted\' or \'It never occurred to sb that + clause\'",\n'
               '  "note": "1-2 sentences in Traditional Chinese: when and how to use it, register (formal/informal), common mistakes",\n'
+              + PT_FIELDS +
               '  "examples": [{"en": "a natural sentence using it, with the expression wrapped in **double asterisks**", "zh": "中文翻譯（中文裡對應的說法也用 **  ** 標出來）"}]}]}\n'
               'Give 2 examples per item. For an item with "same_as", you may leave zh, pattern, note and examples empty.')
     j = _ai_json(prompt, dict, 240)
@@ -645,6 +646,7 @@ def phrase_classify(pid):
             if key and key.lower() not in me['text'].lower(): key = ''
             fields = {'key': key, 'zh': str(it.get('zh') or ''), 'pattern': str(it.get('pattern') or ''), 'note': str(it.get('note') or ''),
                       'examples': [e for e in (it.get('examples') or []) if isinstance(e, dict)][:4], 'status': 'done', 'error': ''}
+            fields.update(pt_fields(it))
             same = it.get('same_as')
             if same in ids:                         # 已經收藏過同一個說法：記在那一筆底下
                 tgt = next(p for p in L if p.get('id') == same)
@@ -657,6 +659,58 @@ def phrase_classify(pid):
         else:
             i = L.index(me); L[i + 1:i + 1] = extra
         _write(PHRF(), L)
+
+
+# ---------- 句子的種類：片語動詞、慣用語、搭配、句型、連接語（閱讀時底線顏色不同） ----------
+PTYPES = ('phrasal', 'idiom', 'colloc', 'pattern', 'link')
+PT_FIELDS = ('  "type": "one of: phrasal (phrasal verb, e.g. grow on, take over), idiom (fixed expression whose meaning is not literal, e.g. I kid you not, '
+             'side by side), colloc (words that typically go together, e.g. a sense of, make an effort), pattern (grammar / sentence structure, '
+             'e.g. It never occurred to sb that..., would make it impossible for sb to), link (linking / discourse phrase, e.g. at the same time, '
+             'largely because of, on the other hand)",\n'
+             '  "literal": "idiom only: the word-for-word literal meaning in Traditional Chinese (台灣用語); otherwise empty",\n'
+             '  "register": ["0-3 short Traditional Chinese tags about register / tone, e.g. 口語, 正式, 書面, 幽默, 過時"],\n'
+             '  "objects": "phrasal verbs that take an object only, else []: 3-4 items showing where the object goes, '
+             'e.g. [{\\"en\\": \\"take the company over\\", \\"ok\\": true}, {\\"en\\": \\"take over it\\", \\"ok\\": false, \\"why\\": \\"代名詞要放中間\\"}]",\n')
+
+
+def pt_fields(it):
+    t = str(it.get('type') or '').strip().lower()
+    if t not in PTYPES: return {}
+    out = {'ptype': t}
+    lit = str(it.get('literal') or '').strip()
+    if t == 'idiom' and lit: out['literal'] = lit[:120]
+    reg = [str(r).strip()[:12] for r in (it.get('register') or []) if str(r).strip() and str(r).strip() not in ('中性', '一般', 'neutral')][:3] if isinstance(it.get('register'), list) else []
+    if reg: out['register'] = reg
+    ob = it.get('objects')
+    if t == 'phrasal' and isinstance(ob, list):
+        ob = [{'en': str(o.get('en') or '')[:80], 'ok': bool(o.get('ok')), 'why': str(o.get('why') or '')[:60]}
+              for o in ob if isinstance(o, dict) and o.get('en')][:5]
+        if ob: out['objects'] = ob
+    return out
+
+
+def phrase_types_batch(n=25):
+    """舊的句子收藏補上種類（背景一批一批做，Haiku）。回傳這次處理了幾句；沒有要做的回傳 0"""
+    todo = [p for p in phrases() if p.get('status') == 'done' and not p.get('ptype') and (p.get('ptTry') or 0) < 2][:n]
+    if not todo: return 0
+    lst = '\n'.join('%d | %s | %s | %s' % (i, p.get('key') or p.get('text', ''), p.get('pattern', ''), p.get('zh', '')) for i, p in enumerate(todo))
+    j = _ai_json('An English learner saved these expressions (number | expression | pattern | Chinese meaning):\n' + lst + '\n'
+                 'For EACH number give:\n' + PT_FIELDS +
+                 'Reply with ONLY one JSON object: {"items": [{"i": 0, "type": "...", "literal": "", "register": [], "objects": []}]}', dict, 240)
+    got = {}
+    for it in (j.get('items') or []):
+        if not isinstance(it, dict): continue
+        try: got[int(it.get('i'))] = pt_fields(it)
+        except Exception: pass
+    with LOCK:
+        L = phrases(); by = {p.get('id'): p for p in L}
+        for i, p in enumerate(todo):
+            x = by.get(p['id'])
+            if not x: continue
+            if got.get(i): x.update(got[i])
+            else: x['ptTry'] = (x.get('ptTry') or 0) + 1
+        _write(PHRF(), L)
+    return len(todo)
 
 
 # ---------- 從雅思練習室匯入 ----------
@@ -699,7 +753,7 @@ def ielts_import():
             t = (p.get('text') or '').strip()
             if not t or t.lower() in seen: continue
             seen.add(t.lower()); np_ += 1
-            q = {k: p[k] for k in ('id', 'text', 'ctx', 'title', 't', 'status', 'error', 'key', 'task', 'zh', 'pattern', 'note', 'examples', 'more') if k in p}
+            q = {k: p[k] for k in ('id', 'text', 'ctx', 'title', 't', 'status', 'error', 'key', 'task', 'zh', 'pattern', 'note', 'examples', 'more', 'ptype', 'literal', 'register', 'objects') if k in p}
             q['src'] = 'ielts'; q['book'] = ''
             if q.get('status') in ('pending', 'running'): q['status'] = 'error'; q['error'] = '匯入時還沒分析完，可以按重新分析'
             P.append(q)

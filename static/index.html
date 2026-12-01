@@ -317,9 +317,9 @@ mark.hl.lit{box-shadow:0 0 0 2px var(--ink)}
 .stor label:has(input:checked){border-color:var(--ink)}
 .stor small{display:block;color:var(--muted);font-size:12px;word-break:break-all}
 /* ---------- 字典、收藏：文章裡的底線（單字＝青綠＋◆、句子＝紫＋✦），跟雅思練習室一樣 ---------- */
-:root{--vw:#0e8f7e;--ph:#6b5bd6}
-:root[data-theme="dark"]{--vw:#4fd1bd;--ph:#a99cff}
-@media (prefers-color-scheme:dark){:root[data-theme="system"]{--vw:#4fd1bd;--ph:#a99cff}}
+:root{--vw:#0e8f7e;--ph:#6b5bd6;--pi:#d2691e}
+:root[data-theme="dark"]{--vw:#4fd1bd;--ph:#a99cff;--pi:#f2a35e}
+@media (prefers-color-scheme:dark){:root[data-theme="system"]{--vw:#4fd1bd;--ph:#a99cff;--pi:#f2a35e}}
 .vw{text-decoration:underline;text-decoration-color:var(--vw);text-decoration-thickness:2.5px;text-underline-offset:5px;text-decoration-skip-ink:none;cursor:pointer}
 .vw{white-space:nowrap}
 .vw.last::after{content:"◆";display:inline-block;position:absolute;right:-.62em;top:-.2em;line-height:1;text-indent:0;text-decoration:none;font-size:.45em;color:var(--vw);vertical-align:super;margin-left:2px;font-family:sans-serif}
@@ -327,6 +327,15 @@ mark.hl.lit{box-shadow:0 0 0 2px var(--ink)}
 .ph{text-decoration:underline;text-decoration-skip-ink:none;text-decoration-color:var(--ph);text-decoration-thickness:2.5px;text-underline-offset:4px;cursor:pointer}
 .ph.last::after{content:"✦";display:inline-block;position:absolute;right:-.62em;top:-.2em;line-height:1;text-indent:0;text-decoration:none;font-size:.62em;color:var(--ph);vertical-align:super;margin-left:1px;font-family:sans-serif}
 .ph:hover{background:color-mix(in srgb,var(--ph) 12%,transparent);border-radius:3px}
+.ph.pi{text-decoration-color:var(--pi)} .ph.pi:hover{background:color-mix(in srgb,var(--pi) 13%,transparent)}
+.ph.pi.last::after{content:attr(data-tg);position:static;display:inline-block;font-family:var(--f-zh),sans-serif;font-size:.68em;line-height:1;padding:.14em .22em;margin-left:.25em;border-radius:3px;background:color-mix(in srgb,var(--pi) 16%,transparent);color:var(--pi);vertical-align:.3em;text-decoration:none;font-weight:600}
+.pitag{display:inline-block;font-family:var(--f-zh);font-size:11px;line-height:1;padding:3px 5px;border-radius:4px;background:color-mix(in srgb,var(--pi) 16%,transparent);color:var(--pi);font-weight:600;vertical-align:middle;white-space:nowrap}
+.tag.pic{color:var(--pi);border-color:var(--pi)}
+.pfil{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.pfil button{border-radius:999px;padding:4px 12px;font-size:13px}
+.pfil button.on{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important;font-weight:600}
+.objs{display:flex;flex-direction:column;gap:3px;font-family:var(--f-mono);font-size:12.5px}
+.objs .no{color:var(--muted)} .objs .no s{color:var(--muted)} .objs b{font-weight:600;margin-right:4px} .objs .ok b{color:var(--vw)} .objs .no b{color:var(--bad)}
 /* 小卡片（點底線） */
 .wcard{position:fixed;z-index:40;width:min(380px,calc(100vw - 24px));max-height:min(80vh,calc(100vh - 24px));overscroll-behavior:contain;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.18);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .wcard .hd{display:flex;align-items:center;gap:8px;min-width:0}
@@ -380,6 +389,13 @@ table.vt .c{font-family:var(--f-read);color:var(--muted);font-size:13px;display:
 table.vt .c b{color:var(--ink)}
 table.vt .src{font-size:12px;color:var(--muted)}
 table.vt .fg{font-family:var(--f-mono);font-size:12px;text-align:center}
+table.pt tr[data-popen]{cursor:pointer}
+table.pt .w{font-size:15.5px;line-height:1.35}
+table.pt tr.pi .w{color:var(--pi)}
+table.pt .pat{font-family:var(--f-mono);font-size:11.5px;color:var(--ph);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+table.pt .m.err{color:var(--bad)}
+@media (max-width:760px){table.pt col.c1{width:50%!important} table.pt col.c5{width:64px!important} table.pt td{padding:9px 5px}}
+table.pt .srcx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:760px){table.vt .hm{display:none}}
 .pwall{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
 .pcard{border:1px solid var(--line);border-left:4px solid var(--ph);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;background:var(--surface)}
@@ -391,7 +407,7 @@ table.vt .fg{font-family:var(--f-mono);font-size:12px;text-align:center}
 .pcard .ex small{display:block;font-family:var(--f-zh);color:var(--muted)}
 .pcard .orig{font-family:var(--f-read);font-size:13px;color:var(--muted);border-left:2px solid var(--line);padding-left:8px}
 .pcard .acts{display:flex;gap:4px;justify-content:flex-end;margin-top:auto}
-.pcard.err{border-left-color:var(--bad)} .pcard.run{border-left-color:var(--line)}
+.pcard.pi{border-left-color:var(--pi)} .pcard.err{border-left-color:var(--bad)} .pcard.run{border-left-color:var(--line)}
 .morebtn{display:block;margin:20px auto 0}
 /* ---------- 像在讀書：紙、首行縮排、左右對齊、章名、首字放大、書眉、頁碼 ---------- */
 :root{--paper:#ffffff;--pink:#111111;--pmuted:#6b6b6b;--pline:#e2e2e2}
@@ -852,7 +868,7 @@ function arrows(t){ const s=t.parentNode, l=s.querySelector('.arr.l'), r=s.query
   l.disabled=t.scrollLeft<4; r.disabled=t.scrollLeft+t.clientWidth>=t.scrollWidth-4; }
 $('vLib').addEventListener('scroll',e=>{ if(e.target.classList&&e.target.classList.contains('track')) arrows(e.target); },true);
 addEventListener('resize',()=>document.querySelectorAll('#vLib .track').forEach(arrows));
-function setFilter(f){ FILTER=f; LS.set('filter2',f); $('q').value=''; VSHOW=150; PSHOW=60; renderLib(); scrollTo(0,0); }
+function setFilter(f){ FILTER=f; LS.set('filter2',f); $('q').value=''; VSHOW=150; PSHOW=150; renderLib(); scrollTo(0,0); }
 document.querySelectorAll('.top [data-view]').forEach(b=>b.onclick=()=>{ VIEW=b.dataset.view; LS.set('view2',VIEW); renderLib(); });
 document.querySelectorAll('.top .colbtn').forEach(b=>b.onclick=()=>setFilter(b.dataset.f));
 let qT=null; $('q').oninput=()=>{ clearTimeout(qT); qT=setTimeout(()=>renderLib(),150); };
@@ -1277,7 +1293,7 @@ function renderPara(t,M){
   const B=[...cut].filter(x=>x>=0&&x<=t.length).sort((a,b)=>a-b); let h='';
   for(let j=0;j<B.length-1;j++){ const a=B[j], b=B[j+1]; if(b<=a) continue;
     let x=esc(t.slice(a,b)); const u=U.find(u=>u[0]<=a&&u[1]>=b), r=H.find(r=>r[0]<=a&&r[1]>=b);
-    if(u) x=`<span class="${u[2]}${u[1]===b?' last':''}" data-${u[2]}="${u[3]}">${x}</span>`;
+    if(u){ const tg=u[2]==='ph'&&PHRM[u[3]]?PIT(PHRM[u[3]].x):''; x=`<span class="${u[2]}${tg?' pi':''}${u[1]===b?' last':''}" data-${u[2]}="${u[3]}"${tg?` data-tg="${tg}"`:''}>${x}</span>`; }
     if(r) x=`<mark class="hl c${r[2]}${r[3]&&ST.notes[r[3]]?' noted':''}" data-s="${r[0]}"${r[3]?` data-nid="${r[3]}"`:''}${r[3]&&ST.notes[r[3]]?` title="${esc(String(ST.notes[r[3]].text||'').slice(0,120))}"`:''}>${x}</mark>`;
     h+=x; }
   return h; }
@@ -1751,6 +1767,9 @@ function exportMd(){
    ===================================================================== */
 let VOCM=[], VOCRE=null, PHRM=[], VLIST=null, PLIST=null, WCARD=null;
 const ICV='<svg class="i" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5zM9 7h7M9 10.5h5"/></svg>';
+// 片語動詞、慣用語：橘色底線，旁邊標「動」「慣」；其他句子收藏維持紫色 ✦
+const PIT=x=>x&&x.ptype==='phrasal'?'動':x&&x.ptype==='idiom'?'慣':'';
+const PITN={'動':'片語動詞','慣':'慣用語'};
 const ICP='<svg class="i" viewBox="0 0 24 24"><path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/></svg>';
 const ICSAY='<svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ICTRASH='<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
@@ -1883,13 +1902,20 @@ async function vwCard(v,rc){ hideCard(); const d=document.createElement('div'); 
   draw(); placeCard(d,rc);
   loadCol(false);
   if(!r||!r.en){ try{ r=await api.get('/api/meaning?w='+encodeURIComponent(v.w)); }catch(e){} if(WCARD===d) draw(); } }
+function piExtra(x){ let h='';
+  if(x.literal) h+=`<div><div class="lab">字面意思</div><div class="note" style="font-family:var(--f-zh)">${esc(x.literal)}</div></div>`;
+  const reg=(x.register||[]).filter(r=>!/^(中性|一般|neutral)$/i.test(r));
+  if(reg.length) h+=`<div style="display:flex;gap:5px;flex-wrap:wrap">${reg.map(r=>`<span class="tag">${esc(r)}</span>`).join('')}</div>`;
+  if((x.objects||[]).length) h+=`<div><div class="lab">受詞放哪裡</div><div class="objs">${x.objects.map(o=>`<div class="${o.ok?'ok':'no'}"><b>${o.ok?'✓':'✗'}</b>${o.ok?esc(o.en):`<s>${esc(o.en)}</s>`}${!o.ok&&o.why?`（${esc(o.why)}）`:''}</div>`).join('')}</div></div>`;
+  return h; }
 function phCard(x,rc,span){ hideCard(); const d=document.createElement('div'); d.className='wcard'; d.setAttribute('role','dialog'); let conf=false;
   // 這段底線對到的所有收藏（同一個句型可能收藏過好幾次）：刪的時候一起刪，底線才會真的消失
   const same=span?PHRM.filter(o=>{ o.re.lastIndex=0; const m=o.re.exec(span); return m&&m.index===0&&m[0].length===span.length; }).map(o=>o.x.id):[];
   const ids=[...new Set([x.id,...same])];
   const draw=()=>{ const ex=(x.examples||[])[0];
-    d.innerHTML=`<div class="hd"><span class="key">${esc(x.key||x.text)}</span><span class="grow"></span><span class="tag phc">✦ 我的句子</span></div>
-    ${x.zh?`<div class="zhm">${esc(x.zh)}</div>`:''}${x.pattern&&x.pattern!==x.key?`<div><div class="lab">句型</div><div style="color:var(--ph);font-family:var(--f-mono);font-size:13px">${esc(x.pattern)}</div></div>`:''}
+    const tg=PIT(x);
+    d.innerHTML=`<div class="hd"><span class="key"${tg?' style="color:var(--pi)"':''}>${esc(x.key||x.text)}</span><span class="grow"></span>${tg?`<span class="tag pic">${tg}・${PITN[tg]}</span>`:'<span class="tag phc">✦ 我的句子</span>'}</div>
+    ${x.zh?`<div class="zhm">${esc(x.zh)}</div>`:''}${piExtra(x)}${x.pattern&&x.pattern!==x.key?`<div><div class="lab">句型</div><div style="color:var(--ph);font-family:var(--f-mono);font-size:13px">${esc(x.pattern)}</div></div>`:''}
     ${x.note?`<div class="note">${esc(x.note)}</div>`:''}${ex?`<div><div class="lab">例句</div><div class="exs"><div>${bold2(ex.en||'')}<small>${bold2(ex.zh||'')}</small></div></div></div>`:''}
     ${x.text&&x.text!==x.key?`<div><div class="lab">收藏的原句</div><div class="ctx">${esc(x.text)}</div></div>`:''}
     <div class="note">${x.title?`收藏自〈${esc(x.title)}〉`:''}${(x.more||[]).length?`・另外在 ${x.more.length} 個地方也收藏過`:''}</div>
@@ -1903,7 +1929,7 @@ function phCard(x,rc,span){ hideCard(); const d=document.createElement('div'); d
   draw(); placeCard(d,rc); }
 
 /* ---------- 字典頁、句子收藏頁 ---------- */
-let VSORT=LS.get('vsort','forgot'), VSHOW=150, PSHOW=60;
+let VSORT=LS.get('vsort','forgot'), VSHOW=150, PSHOW=150;
 function ieltsBtn(){ return `<button type="button" class="ib" data-ielts title="匯入收藏（重複的不會再加）" aria-label="匯入收藏"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>`; }
 function vocabPage(q){
   const L=(VLIST||[]).filter(v=>!q||[v.w,v.m,v.ctx,v.title].join(' ').toLowerCase().includes(q));
@@ -1918,20 +1944,23 @@ function vocabPage(q){
       ${L.slice(0,VSHOW).map(v=>`<tr data-vk="${esc(v.k)}"><td><span class="w" data-vopen>${esc(v.w)}</span></td><td><div class="m">${esc(v.m||'—')}</div></td><td class="hm"><div class="c">${v.ctx?ctxBold(v.ctx,v.k):''}</div></td>
         <td class="hm src">${esc(v.title||'')}</td><td class="fg">${v.forgot||''}</td><td><span class="row" style="gap:0;flex-wrap:nowrap"><button type="button" class="ib ghost" data-vsay title="發音" aria-label="發音">${ICSAY}</button><button type="button" class="ib ghost" data-vrev title="加入複習（忘記 +1）" aria-label="加入複習">${ICREV}</button></span></td></tr>`).join('')}</tbody></table>
       ${L.length>VSHOW?`<button type="button" class="morebtn" data-vmore>再顯示 150 個（還有 ${L.length-VSHOW} 個）</button>`:''}`:`<div class="empty"><b>${q?'沒有符合的單字':'還沒有收藏單字'}</b><span class="note">讀書時選一個字，按 ◆ 就會收藏到這裡；收藏的字在所有書裡都會畫青綠色底線。</span>${q?'':ieltsBtn()}</div>`}</div>`; }
+let PFIL=LS.get('pfil','');
 function phrasePage(q){
-  const L=(PLIST||[]).filter(x=>!q||[x.text,x.key,x.zh,x.pattern,x.title].join(' ').toLowerCase().includes(q));
-  const card=x=>{ const ex=(x.examples||[])[0], st=x.status;
-    return `<div class="pcard${st==='error'?' err':st!=='done'?' run':''}" data-pid="${esc(x.id)}">
-      <div class="key">${esc(x.key||x.text)}</div>
-      ${st==='done'?`${x.zh?`<div class="pzh">${esc(x.zh)}</div>`:''}${x.pattern&&x.pattern!==x.key?`<div class="pat">${esc(x.pattern)}</div>`:''}${x.note?`<div class="note">${esc(x.note)}</div>`:''}${ex?`<div class="ex">${bold2(ex.en||'')}<small>${bold2(ex.zh||'')}</small></div>`:''}`
-        :st==='error'?`<div class="err">${esc(x.error||'AI 分析失敗')}</div>`:'<div class="note"><span class="spin"></span>AI 分析中…</div>'}
-      ${x.text&&x.text!==x.key?`<div class="orig">${esc(x.text)}</div>`:''}
-      <div class="from">${x.title?`〈${esc(x.title)}〉`:''}</div>
-      <div class="acts">${st==='error'?`<button type="button" class="small" data-pretry>重新分析</button>`:''}<button type="button" class="ib ghost" data-psay title="唸一次" aria-label="唸一次">${ICSAY}</button><button type="button" class="ib ghost" data-pdel title="移除" aria-label="移除">${ICTRASH}</button></div></div>`; };
+  const A=(PLIST||[]), n={'動':0,'慣':0,'':0}; A.forEach(x=>n[PIT(x)]++);
+  if(PFIL&&!(PFIL==='o'?n['']:n[PFIL])) PFIL='';
+  const L=A.filter(x=>(!PFIL||(PFIL==='o'?!PIT(x):PIT(x)===PFIL))&&(!q||[x.text,x.key,x.zh,x.pattern,x.title].join(' ').toLowerCase().includes(q)));
+  const fil=n['動']||n['慣']?`<div class="pfil" role="group" aria-label="只看哪一種">${[['','全部',A.length],['動','動・片語動詞',n['動']],['慣','慣・慣用語',n['慣']],['o','✦ 其他句子',n['']]].filter(f=>f[2]||!f[0]).map(([k,l,c])=>`<button type="button" class="small${PFIL===k?' on':''}" data-pfil="${k}">${l} ${c}</button>`).join('')}</div>`:'';
+  // 一句一行（跟我的字典一樣）；點一行打開卡片看中文、句型、例句
+  const row=x=>{ const st=x.status, tg=PIT(x);
+    return `<tr data-pid="${esc(x.id)}" data-popen class="${tg?'pi':''}"><td><div class="w">${esc(x.key||x.text)}${tg?` <span class="pitag" title="${PITN[tg]}">${tg}</span>`:''}</div>${st==='done'&&x.pattern&&x.pattern!==x.key?`<div class="pat">${esc(x.pattern)}</div>`:''}</td>
+      <td>${st==='done'?`<div class="m">${esc(x.zh||'—')}</div>`:st==='error'?`<div class="m err">${esc(x.error||'AI 分析失敗')}</div>`:'<div class="m note"><span class="spin"></span>AI 分析中…</div>'}</td>
+      <td class="hm"><div class="c">${x.text&&x.text!==x.key?esc(x.text):''}</div></td><td class="hm src"><div class="srcx">${esc(x.title||'')}</div></td>
+      <td><span class="row" style="gap:0;flex-wrap:nowrap">${st==='error'?`<button type="button" class="ib ghost" data-pretry title="重新分析" aria-label="重新分析">↻</button>`:''}<button type="button" class="ib ghost" data-psay title="唸一次" aria-label="唸一次">${ICSAY}</button><button type="button" class="ib ghost" data-pdel title="移除" aria-label="移除">${ICTRASH}</button></span></td></tr>`; };
   return `<div class="page"><div class="hd"><button type="button" class="ib" data-f="home" title="回首頁" aria-label="回首頁">${IC.l}</button><span style="color:var(--ph);display:flex">${ICP}</span><h1>句子收藏</h1><span class="cnt note">${(PLIST||[]).length} 句</span><span class="grow"></span>${ieltsBtn()}</div>
-    <p class="note" style="margin:-8px 0 18px">讀書時選一段句子按 ✦ 收藏，AI 會抽出值得學的片語、句型，附上中文和例句；之後所有書裡出現同樣的句型都會畫紫色底線。用上方搜尋框可以篩選。</p>
-    ${q?`<div class="note" style="margin-bottom:8px">篩選「${esc(q)}」：${L.length} 句</div>`:''}
-    ${L.length?`<div class="pwall">${L.slice(0,PSHOW).map(card).join('')}</div>${L.length>PSHOW?`<button type="button" class="morebtn" data-pmore>再顯示 60 句（還有 ${L.length-PSHOW} 句）</button>`:''}`
+    <p class="note" style="margin:-8px 0 18px">讀書時選一段句子按 ✦ 收藏，AI 會抽出值得學的片語、句型，附上中文和例句；之後所有書裡出現同樣的句型都會畫紫色底線；片語動詞、慣用語是橘色底線，旁邊標「動」「慣」。用上方搜尋框可以篩選。</p>
+    ${fil}${q?`<div class="note" style="margin-bottom:8px">篩選「${esc(q)}」：${L.length} 句</div>`:''}
+    ${L.length?`<table class="vt pt"><colgroup><col class="c1" style="width:30%"><col style="width:28%"><col class="hm"><col class="hm" style="width:15%"><col class="c5" style="width:76px"></colgroup>
+      <thead><tr><th>句子</th><th>中文</th><th class="hm">收藏的原句</th><th class="hm">來源</th><th></th></tr></thead><tbody>${L.slice(0,PSHOW).map(row).join('')}</tbody></table>${L.length>PSHOW?`<button type="button" class="morebtn" data-pmore>再顯示 150 句（還有 ${L.length-PSHOW} 句）</button>`:''}`
       :`<div class="empty"><b>${q?'沒有符合的句子':'還沒有收藏句子'}</b>${q?'':ieltsBtn()}</div>`}</div>`; }
 async function ieltsImport(){
   let info; try{ info=await api.get('/api/ielts-import'); }catch(e){ return toast(esc(e.message)); }
@@ -1941,7 +1970,8 @@ async function ieltsImport(){
 $('vLib').addEventListener('click',async e=>{ const t=e.target;
   if(t.closest('[data-ielts]')) return ieltsImport();
   if(t.closest('[data-vmore]')){ VSHOW+=150; return renderLib(true); }
-  if(t.closest('[data-pmore]')){ PSHOW+=60; return renderLib(true); }
+  if(t.closest('[data-pmore]')){ PSHOW+=150; return renderLib(true); }
+  if(t.closest('[data-pfil]')){ PFIL=t.closest('[data-pfil]').dataset.pfil; LS.set('pfil',PFIL); return renderLib(true); }
   const vr=t.closest('[data-vk]');
   if(vr){ const v=(VLIST||[]).find(x=>x.k===vr.dataset.vk); if(!v) return;
     if(t.closest('[data-vsay]')) return sayTTS(v.w);
@@ -1951,7 +1981,8 @@ $('vLib').addEventListener('click',async e=>{ const t=e.target;
   if(pc){ const x=(PLIST||[]).find(y=>y.id===pc.dataset.pid); if(!x) return;
     if(t.closest('[data-psay]')) return sayTTS(x.key||x.text);
     if(t.closest('[data-pretry]')){ await api.post('/api/phrase/retry',{id:x.id}); x.status='pending'; renderLib(true); return phrWatch(x.id); }
-    if(t.closest('[data-pdel]')){ if(!confirm('移除這個句子收藏？')) return; await api.post('/api/phrase/del',{id:x.id}); await loadMarks(); return renderLib(true); } }
+    if(t.closest('[data-pdel]')){ if(!confirm('移除這個句子收藏？')) return; await api.post('/api/phrase/del',{id:x.id}); await loadMarks(); return renderLib(true); }
+    if(pc.matches('[data-popen]')&&!getSelection().toString()&&x.status==='done') return phCard(x,pc.querySelector('.w').getBoundingClientRect()); }
 });
 $('vLib').addEventListener('change',e=>{ if(e.target.id==='vsort'){ VSORT=e.target.value; LS.set('vsort',VSORT); renderLib(true); } });
 $('vLib').addEventListener('submit',async e=>{ if(e.target.id!=='dictF') return; e.preventDefault(); const w=$('dictQ').value.trim(); if(!w) return; $('dictQ').value=''; await saveWord(w,''); });

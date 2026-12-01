@@ -454,6 +454,13 @@ body.rfocus:has(#vRead:not([hidden])) #barShow{display:block}
 .zh .flab{float:none;margin:0;font:inherit;font-weight:700;color:inherit;line-height:inherit}.zh .flab::after{content:"　"}
 .para.hasrin,.para.haslead{margin-top:.45em}
 .cite{color:var(--pmuted);font-size:.85em}
+.cite[data-cite]{cursor:pointer;border-radius:3px;padding:0 1px}
+.cite[data-cite]:hover,.cite[data-cite]:focus-visible{color:var(--pink);background:var(--line);outline:none}
+.cite.cb{font-size:inherit}
+.citepop .cref{display:flex;gap:10px;font-family:var(--f-read);font-size:14.5px;line-height:1.55}
+.citepop .cref b{flex:none;min-width:1.6em;text-align:right;font-family:var(--f-mono);font-size:12px;font-weight:600;color:var(--muted);padding-top:.2em}
+.citepop .cref+.cref{border-top:1px solid var(--line);padding-top:10px}
+.citepop .crow{display:flex;gap:8px;justify-content:flex-end}
 .para.meta .ptx{font-size:calc(var(--fs) * .8);color:var(--pmuted);text-align:left;line-height:1.5}
 .para.hd.ptitle{text-align:left;margin:.5em auto .6em}.para.hd.ptitle .ptx{text-align:left;font-size:calc(var(--fs) * 1.55);font-weight:700;line-height:1.25}
 /* 有一長串黏在一起的字（PDF 少了空白）：不要左右對齊，不然同一行的字會被拉開、中間空一大段 */
@@ -1318,7 +1325,12 @@ function renderPara(t,M,rin){
   H.forEach(r=>{ cut.add(r[0]); cut.add(r[1]); }); U.forEach(u=>{ cut.add(u[0]); cut.add(u[1]); });
   const B=[...cut].filter(x=>x>=0&&x<=t.length).sort((a,b)=>a-b); let h='';
   for(let j=0;j<B.length-1;j++){ const a=B[j], b=B[j+1]; if(b<=a) continue;
-    let x=esc(t.slice(a,b)); if(pap) x=x.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹][⁰¹²³⁴⁵⁶⁷⁸⁹⁻,–-]*/g,m=>`<span class="cite">${m}</span>`);   // 論文的引用編號：淡一點
+    let x=esc(t.slice(a,b));
+    if(pap){ const nR=(BOOK.refs||[]).length;      // 論文的引用編號：淡一點；參考文獻對得到的可以點（跳出那篇文章的資料）
+      const ok=n=>n.length&&nR&&n.every(k=>k>0&&k<nR);
+      x=x.replace(/([a-z]?m)?([⁰¹²³⁴⁵⁶⁷⁸⁹][⁰¹²³⁴⁵⁶⁷⁸⁹⁻,–-]*)/g,(all,unit,m)=>{ if(unit&&/^(c|m|k)?m$/.test(unit)&&/^[²³]$/.test(m)) return all; const c=m.replace(/[,–-]+$/,''), n=citeNums(c);
+        return (unit||'')+`<span class="cite"${ok(n)?` data-cite="${n.join(',')}" role="button" tabindex="0"`:''}>${c}</span>`+m.slice(c.length); });
+      if(nR) x=x.replace(/\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\]/g,(all,c)=>{ const n=citeNums(c); return ok(n)?`<span class="cite cb" data-cite="${n.join(',')}" role="button" tabindex="0">${all}</span>`:all; }); }
     if(rin&&b<=rin) x=`<span class="rin${b===rin?' rlast':''}${/[a-z]/.test(t.slice(0,rin))?'':' caps'}${b===rin&&/[:.]/.test(t[rin]||'')?' punct':''}">${x}</span>`; const u=U.find(u=>u[0]<=a&&u[1]>=b), r=H.find(r=>r[0]<=a&&r[1]>=b);
     if(u){ const tg=u[2]==='ph'&&PHRM[u[3]]?PIT(PHRM[u[3]].x):''; x=`<span class="${u[2]}${tg?' pi':''}${u[1]===b?' last':''}" data-${u[2]}="${u[3]}"${tg?` data-tg="${tg}"`:''}>${x}</span>`; }
     if(r) x=`<mark class="hl c${r[2]}${r[3]&&ST.notes[r[3]]?' noted':''}" data-s="${r[0]}"${r[3]?` data-nid="${r[3]}"`:''}${r[3]&&ST.notes[r[3]]?` title="${esc(String(ST.notes[r[3]].text||'').slice(0,120))}"`:''}>${x}</mark>`;
@@ -1400,7 +1412,22 @@ function detectPaper(){ const P=(BOOK.pages||[]).slice(0,3).flat().filter(isTxt)
   if(P.some(t=>/^(introduction|background|methods)$/i.test(t.trim()))) sc++;
   if(P.some(t=>/\b(et al\.|randomi[sz]ed|meta-analysis|systematic review|cohort|confidence interval|journal)\b/i.test(t))) sc+=.5;
   BOOK.paper=sc>=2.5;
-  BOOK.refAt=null; if(BOOK.paper) for(let p=0;p<(BOOK.pages||[]).length&&!BOOK.refAt;p++) (BOOK.pages[p]||[]).forEach((t,i)=>{ if(!BOOK.refAt&&isTxt(t)&&/^(references|bibliography|literature cited)$/i.test(t.trim())&&p>0) BOOK.refAt=[p,i]; }); }
+  BOOK.refAt=null; if(BOOK.paper) for(let p=0;p<(BOOK.pages||[]).length&&!BOOK.refAt;p++) (BOOK.pages[p]||[]).forEach((t,i)=>{ if(!BOOK.refAt&&isTxt(t)&&/^(references|bibliography|literature cited)$/i.test(t.trim())&&p>0) BOOK.refAt=[p,i]; });
+  BOOK.refs=buildRefs(); }
+// 參考文獻清單：「1. Kosiborod M…」有編號的照編號；只剩「• 」的照順序編號；沒有編號開頭的那一段接到上一篇（跨欄、跨頁斷掉的）
+function buildRefs(){ const R=[], A=BOOK.refAt; if(!A) return R; let cur=0;
+  for(let p=A[0];p<BOOK.pages.length;p++) (BOOK.pages[p]||[]).forEach((t,i)=>{ if(!isTxt(t)||p===A[0]&&i<=A[1]) return; t=t.trim(); if(!t||isPMeta(t)) return;
+    if(/^(appendix|supplementary|supporting information|tables?|figures?)\b/i.test(t)&&t.length<40) return;
+    let m=t.match(/^\[?(\d{1,3})[.\]]\s+(.*)$/), body;
+    if(m&&+m[1]>=1&&+m[1]<=cur+3) { cur=+m[1]; body=m[2]; }
+    else if(/^[•·▪]\s+/.test(t)){ cur++; body=t.replace(/^[•·▪]\s+/,''); }
+    else { if(cur&&R[cur]&&R[cur].t.length<1200) R[cur].t+=' '+t; return; }
+    // 一段裡面擠了好幾篇（「… 2017;5:12. 7. Smith J, …」）：照下一個編號切開
+    for(;;){ const k=body.search(new RegExp('\\s'+(cur+1)+'\\.\\s+(?=[A-Z])')); if(k<20) break; R[cur]={t:body.slice(0,k).trim(),p}; body=body.slice(k).trim().replace(/^\d+\.\s+/,''); cur++; }
+    R[cur]={t:body,p}; });
+  return R; }
+const SUPD={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-'};
+function citeNums(s){ const out=[]; String(s).replace(/./g,c=>SUPD[c]!=null?SUPD[c]:c).replace(/[–—]/g,'-').split(/[,\s]+/).forEach(x=>{ const m=x.match(/^(\d{1,3})(?:-(\d{1,3}))?$/); if(!m) return; const a=+m[1], b=m[2]?+m[2]:a; if(b>=a&&b-a<=40) for(let n=a;n<=b;n++) out.push(n); }); return out; }
 const PMETA=/^(Corresponding [Aa]uthor|Correspondence|Copyright|©|doi:|DOI:|https?:\/\/|Downloaded from|This article|This is an Open Access|Received:?\s|Accepted:?\s|Published online|\(Reprinted\)|See the editorial|Address reprint|Author [Aa]ffiliations|Conflict of [Ii]nterest|Funding\/Support|Open Access|Supplemental content|Author Audio)/;
 const isPMeta=t=>{ t=t.trim(); return t.length<=400&&(PMETA.test(t)||/^[a-z0-9.-]+\.(com|org|net)$/i.test(t)||(t.length<=160&&/doi[:.]?\s*10\.\d|doi\.org\/10\./i.test(t))||/^(n engl j med|jama|eur heart j|lancet|bmj)\b.*\d{4}/i.test(t)||/Published online .*\d{4}/.test(t)&&t.length<=120); };
 // 整頁只有一兩行標題（像 Part 1 的扉頁）：當成「章節頁」，置中放大
@@ -1757,6 +1784,17 @@ document.addEventListener('mousedown',e=>{ if(POP&&!e.target.closest('.hlpop')) 
 $('rs').addEventListener('scroll',()=>hidePop(),{passive:true});
 
 /* ---------- 頁面上的點擊、輸入 ---------- */
+// 點內文的引用號碼（¹¹、[3]）：跳出參考文獻裡那幾篇的資料
+function citeCard(el){ hideCard(); const N=String(el.dataset.cite||'').split(',').map(Number).filter(Boolean), R=BOOK.refs||[]; if(!N.length) return;
+  const d=document.createElement('div'); d.className='wcard citepop'; d.setAttribute('role','dialog'); d.setAttribute('aria-label','引用的文獻');
+  const L=N.slice(0,12).map(n=>({n,r:R[n]}));
+  d.innerHTML=`<div class="lab">引用的文獻${N.length>12?`（共 ${N.length} 篇，顯示前 12 篇）`:''}</div>`+L.map(o=>`<div class="cref"><b>${o.n}</b><div>${o.r?esc(o.r.t):'<span class="note">參考文獻裡找不到這一篇</span>'}</div></div>`).join('')
+    +`<div class="crow"><button type="button" class="small ghost" data-ccopy>複製</button>${L[0].r?`<button type="button" class="small ghost" data-cgo="${L[0].r.p}">到參考文獻</button>`:''}</div>`;
+  d.addEventListener('click',async e=>{ if(e.target.closest('[data-ccopy]')){ try{ await navigator.clipboard.writeText(L.filter(o=>o.r).map(o=>o.n+'. '+o.r.t).join('\n')); toast('已複製'); }catch(err){ toast('複製失敗'); } }
+    const g=e.target.closest('[data-cgo]'); if(g){ hideCard(); showPage(+g.dataset.cgo); } });
+  placeCard(d,el.getBoundingClientRect()); }
+$('sheet').addEventListener('click',e=>{ const c=e.target.closest('.cite[data-cite]'); if(!c||!BOOK) return; const sel=getSelection(); if(sel&&!sel.isCollapsed&&String(sel).trim().length>2) return; e.preventDefault(); e.stopPropagation(); citeCard(c); },true);
+$('sheet').addEventListener('keydown',e=>{ const c=e.target.closest&&e.target.closest('.cite[data-cite]'); if(c&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); citeCard(c); } });
 $('sheet').addEventListener('click',e=>{
   // 翻頁、切換模式：會改掉 PG，不能包在 withPg 裡（withPg 結束時會把 PG 改回原本那頁，單頁模式就翻不過去）
   const tn=e.target.closest('[data-turn]'); if(tn) return turn(+tn.dataset.turn);

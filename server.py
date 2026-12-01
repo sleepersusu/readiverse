@@ -2688,7 +2688,30 @@ def upd_check(force=False):
         s['notes'] = list(dict.fromkeys(n for n in notes if n))[:60]
         s['checkError'] = ''
     except Exception as e:
-        print('檢查更新失敗：', e); s['checkError'] = '連不上 GitHub：%s' % str(e)[:160]
+        print('檢查更新失敗：', e)
+        try:                                          # GitHub 的查詢介面有次數限制（同一個網路每小時 60 次，兩台電腦共用）：改看一般網頁的「最新版本」
+            if _upd_web(): s['checkError'] = ''; return
+        except Exception as e2: print('檢查更新（網頁）也失敗：', e2)
+        s['checkError'] = '連不上 GitHub：%s' % str(e)[:160]
+
+
+def _upd_web():
+    """不用 GitHub API（有次數限制，同一個網路每小時 60 次）：讀 github.com 的版本清單網頁，
+    從新到舊找第一個「這個平台的安裝檔已經傳好」的版本（剛發的版本可能還在打包）。成功就回傳 True"""
+    s = UPD; name = _upd_asset()
+    if not name: return False
+    with _open('https://github.com/%s/releases' % UPD_REPO, 20) as r: html = r.read().decode('utf-8', 'replace')
+    tags = sorted({t for t in re.findall(r'/releases/tag/(v?\d+(?:\.\d+)+)"', html) if _vt(t)}, key=_vt, reverse=True)
+    for tag in tags[:6]:
+        url = 'https://github.com/%s/releases/download/%s/%s' % (UPD_REPO, tag, name)
+        try:
+            req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'readiverse'})
+            with urllib.request.urlopen(req, timeout=15, context=_ssl_ctx()) as r: size = int(r.headers.get('Content-Length') or 0)
+        except Exception: continue                    # 這一版的安裝檔還沒傳好：看上一版
+        s.update(latest=tag, asset=url, size=size)
+        if not (_vt(VERSION) and _vt(tag) > _vt(VERSION)): s['notes'] = []
+        return True
+    return False
 
 
 def upd_info():

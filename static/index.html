@@ -328,7 +328,7 @@ mark.hl.lit{box-shadow:0 0 0 2px var(--ink)}
 .ph.last::after{content:"✦";display:inline-block;position:absolute;right:-.62em;top:-.2em;line-height:1;text-indent:0;text-decoration:none;font-size:.62em;color:var(--ph);vertical-align:super;margin-left:1px;font-family:sans-serif}
 .ph:hover{background:color-mix(in srgb,var(--ph) 12%,transparent);border-radius:3px}
 /* 小卡片（點底線） */
-.wcard{position:fixed;z-index:40;width:min(380px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.18);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.wcard{position:fixed;z-index:40;width:min(380px,calc(100vw - 24px));max-height:min(80vh,calc(100vh - 24px));overscroll-behavior:contain;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.18);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .wcard .hd{display:flex;align-items:center;gap:8px;min-width:0}
 .wcard .hw{min-width:0;overflow-wrap:anywhere}
 .wcard .tag{white-space:nowrap;flex:none}
@@ -661,7 +661,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const LS={get(k,d){ try{ const v=localStorage.getItem('rv.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem('rv.'+k,JSON.stringify(v)); }catch(e){} }};
 const api={
   async req(m,u,body,raw){ const o={method:m,headers:{}}; if(body!==undefined){ if(raw){ o.body=body; } else { o.body=JSON.stringify(body); o.headers['Content-Type']='application/json'; } }
-    const r=await fetch(u,o); let j=null; try{ j=await r.json(); }catch(e){} if(!r.ok) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; },
+    const r=await fetch(u,o); let j=null; try{ j=await r.json(); }catch(e){} if(!r.ok){ const e=new Error((j&&j.error)||('HTTP '+r.status)); e.status=r.status; e.data=j; throw e; } return j; },
   get:u=>api.req('GET',u), put:(u,b,raw)=>api.req('PUT',u,b,raw), post:(u,b,raw)=>api.req('POST',u,b,raw), patch:(u,b)=>api.req('PATCH',u,b), del:u=>api.req('DELETE',u)};
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const STATUS={unread:'未讀',reading:'閱讀中',done:'已完成'};
@@ -719,9 +719,12 @@ function aiTag(b){ const a=b.ai||{}, r=b.parse||{}, sp='<span class="spin"></spa
   if(pf.status==='running'||pf.status==='queued') return `<span class="aist" title="${pf.phase==='top'?'Sonnet 也修不好的頁：Opus 看這一頁和前後各 5 頁':pf.phase==='best'?'Sonnet 每 3 頁抽查一頁，有問題再看前後各 2 頁':pf.phase==='read'?'抽不出文字的頁：AI 直接看頁面圖讀出內文':'Haiku 每一頁對照原書，修正漏字和錯字'}">${sp}${pf.phase==='best'?'AI 抽查中':pf.phase==='top'?'AI 精修中':pf.phase==='read'?'AI 讀取頁面中':'AI 校對中'} ${pf.done||0}/${pf.total||0} 頁</span>`;
   if(pf.status==='error') return `<span class="aist bad" title="${esc(pf.error||'')}">AI 校對中斷</span>`;
   const fx=b.fix||{}; if(fx.status==='running') return `<span class="aist" title="掃描書：AI 正在修正辨識錯字比較多的頁">${sp}AI 修正錯字中 ${fx.done||0}/${fx.total||0} 頁</span>`;
-  if(r.status==='error'&&pf.status==='done') return '';                                         // Docling 失敗但 AI 已經接手做完：不用嚇人
+  if(r.status==='error'&&pf.status==='done') return dupTag(b);                                         // Docling 失敗但 AI 已經接手做完：不用嚇人
   if(r.status==='error') return `<span class="aist bad" title="${esc(r.error||'')}">版面解析失敗</span>`;
-  if(a.status==='error') return `<span class="aist bad" title="${esc(a.error||'')}">AI 判斷失敗</span>`; return ''; }
+  if(a.status==='error') return `<span class="aist bad" title="${esc(a.error||'')}">AI 判斷失敗</span>`; return dupTag(b); }
+// 書庫裡有一模一樣的檔案（內容雜湊相同）：卡片標「重複」，滑上去看是哪一本
+function dupTag(b){ if(!b.sha) return ''; const o=LIB.books.filter(x=>x.id!==b.id&&x.sha===b.sha); if(!o.length) return '';
+  return `<span class="aist bad" title="和${esc(o.map(x=>'《'+x.title+'》').join('、'))}是同一個 PDF 檔：留一本就好（到「詳細資料」刪除）">重複</span>`; }
 const busy=b=>!!IMPORTING[b.id]||impLive(b)||['running','queued'].includes((b.ai||{}).status)||['running','queued'].includes((b.parse||{}).status)||(b.fix||{}).status==='running'||['running','queued'].includes((b.proof||{}).status);
 let CAPS={}; async function loadCaps(){ try{ CAPS=await api.get('/api/caps'); }catch(e){} }
 let libPollT=null;
@@ -1038,6 +1041,7 @@ function parasOf(lines){
   if(p) out.push(p);
   return out.map(s=>s.replace(/\s+/g,' ').trim()).filter(s=>s&&!/^(page\s*)?\d{1,4}$/i.test(s)); }
 function goodTitle(t){ t=String(t||'').trim(); return t.length>3&&!/^(untitled|microsoft word|document|adobe|pdf|book|ebook|\d+)$/i.test(t)&&!/\.(docx?|indd|pdf|tex)$/i.test(t); }
+function flashBook(id){ setTimeout(()=>{ const el=document.querySelector(`[data-open="${id}"],[data-id="${id}"]`); if(!el) return; el.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'}); el.animate([{outline:'3px solid var(--accent)'},{outline:'3px solid transparent'}],{duration:1800}); },50); }
 function refreshCard(id){ const b=LIB.books.find(x=>x.id===id); if(!b) return; document.querySelectorAll(`[data-st="${id}"]`).forEach(el=>{ const h=aiTag(b); if(el.innerHTML!==h) el.innerHTML=h; }); }
 async function importFiles(files){
   files=[...files].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
@@ -1052,7 +1056,16 @@ async function importFiles(files){
     try{
       toast(`<span class="spin"></span>上傳《${esc(f.name)}》${tag}`,0);
       const buf=await f.arrayBuffer();
-      const meta=await api.post(`/api/upload?name=${encodeURIComponent(f.name)}&category=${encodeURIComponent(cat)}`,new Blob([buf]),true);
+      const up=force=>api.post(`/api/upload?name=${encodeURIComponent(f.name)}&category=${encodeURIComponent(cat)}${force?'&force=1':''}`,new Blob([buf]),true);
+      let meta;
+      try{ meta=await up(false); }
+      catch(e){ const d=e.status===409&&e.data&&e.data.dup; if(!d) throw e;
+        // 重複：同一個檔案 → 預設略過；同名 → 可能是另一個版本，讓使用者決定
+        const who=`《${d.title}》${d.author?'（'+d.author+'）':''}`;
+        const msg=d.kind==='same'?`「${f.name}」已經在書庫裡了：\n${who}\n\n兩個是一模一樣的 PDF 檔。還是要再匯入一份嗎？`
+                                 :`書庫裡已經有同名的書：\n${who}\n\n「${f.name}」可能是同一本書（或另一個版本）。還是要匯入嗎？`;
+        if(!confirm(msg)){ toast(`已略過「${esc(f.name)}」：書庫裡已經有${esc(who)}`,4500); flashBook(d.id); continue; }
+        meta=await up(true); }
       IMPORTING[meta.id]={next:0,total:0};
       LIB.books=[meta,...LIB.books.filter(x=>x.id!==meta.id)]; renderLib();
       jobs.push({f,buf,meta,tag});
@@ -1818,9 +1831,14 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches&&e
 
 /* ---------- 小卡片 ---------- */
 function hideCard(){ if(WCARD){ WCARD.remove(); WCARD=null; } }
-function placeCard(d,rc){ document.body.appendChild(d); WCARD=d; const w=d.offsetWidth,h=d.offsetHeight;
-  let x=rc?Math.max(12,Math.min(innerWidth-w-12,rc.left+rc.width/2-w/2)):(innerWidth-w)/2, y=rc?(rc.bottom+10+h<innerHeight?rc.bottom+10:Math.max(64,rc.top-h-10)):Math.max(64,(innerHeight-h)/2);
-  d.style.left=x+'px'; d.style.top=y+'px'; }
+// 單字卡的位置：字典、搭配詞是後來才載入的，卡片會變高 → 每次變大小都重新放，整張一定在畫面裡（直立螢幕也是）
+function placeCard(d,rc){ document.body.appendChild(d); WCARD=d;
+  const put=()=>{ if(!d.isConnected) return; d.style.maxHeight=Math.max(160,Math.min(innerHeight*.8,innerHeight-24))+'px';
+    const w=d.offsetWidth,h=d.offsetHeight, below=rc?innerHeight-rc.bottom-10:0, above=rc?rc.top-10:0;
+    let x=rc?Math.max(12,Math.min(innerWidth-w-12,rc.left+rc.width/2-w/2)):(innerWidth-w)/2;
+    let y=!rc?(innerHeight-h)/2:h+12<=below?rc.bottom+10:h+12<=above?rc.top-10-h:innerHeight-h-12;   // 下面放得下放下面，不然放上面，都放不下就貼底
+    y=Math.max(12,Math.min(y,innerHeight-h-12)); d.style.left=x+'px'; d.style.top=y+'px'; };
+  put(); if(window.ResizeObserver){ const ro=new ResizeObserver(put); ro.observe(d); const re=()=>{ if(!d.isConnected){ ro.disconnect(); removeEventListener('resize',re); } else put(); }; addEventListener('resize',re); } }
 document.addEventListener('mousedown',e=>{ if(WCARD&&!e.target.closest('.wcard')&&!e.target.closest('.hlpop')) hideCard(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&WCARD){ hideCard(); e.stopPropagation(); } },true);
 function ctxBold(ctx,w){ const k=String(w||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); return esc(ctx).replace(new RegExp('('+k+"[a-z]{0,3})",'i'),'<b>$1</b>'); }

@@ -12,7 +12,7 @@
   <書的 id>/pages.json   每一頁的英文段落 [[段落, 段落…], …]（AI 整理過的會換掉）
   <書的 id>/state.json   螢光筆、筆記、中文翻譯
 """
-import json, os, re, shutil, subprocess, sys, threading, time, uuid, webbrowser, queue, glob, urllib.request
+import json, os, re, shutil, subprocess, sys, threading, time, uuid, webbrowser, queue, glob, urllib.request, hashlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 import rv_dict
@@ -150,6 +150,49 @@ def book_dir(bid):
     if not ID_RE.match(bid or ''): raise ValueError('bad id')
     return os.path.join(LIB, bid)
 
+
+
+# ---------- 去重：同一個檔案（內容雜湊）或同名的書 ----------
+def file_sha(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for ch in iter(lambda: f.read(1 << 20), b''): h.update(ch)
+    return h.hexdigest()
+
+
+def title_key(t):
+    t = re.sub(r'\.pdf$', '', str(t or ''), flags=re.I).lower()
+    t = re.sub(r'[\(\[（【].*?[\)\]）】]', ' ', t)               # (z-lib.org)、[epub]、（第二版）這類括號
+    return re.sub(r'[^0-9a-z\u3400-\u9fff]+', '', t)
+
+
+def find_dup(ix, sha, size, names):
+    """回傳 (種類, 書)：'same' 完全一樣的檔案；'name' 書名或檔名一樣（可能是同一本的另一個版本）。"""
+    for b in ix['books']:
+        if b.get('importing') and not b.get('pages'): continue
+        bs = b.get('sha')
+        if not bs and b.get('size') == size:                     # 舊的書還沒算過：大小一樣才算（省時間）
+            try: bs = b['sha'] = file_sha(os.path.join(book_dir(b['id']), 'book.pdf'))
+            except Exception: bs = None
+        if bs and bs == sha: return 'same', b
+    keys = {k for k in (title_key(n) for n in names) if len(k) >= 4}
+    for b in ix['books']:
+        if b.get('importing') and not b.get('pages'): continue
+        if keys & {title_key(b.get(k)) for k in ('title', 'autoTitle', 'file')}: return 'name', b
+    return None, None
+
+
+def sha_backfill():
+    """舊的書補上內容雜湊（背景慢慢算），首頁才標得出重複的書。"""
+    time.sleep(20)
+    for b in list(load_index()['books']):
+        if b.get('sha') or b.get('importing'): continue
+        try: h = file_sha(os.path.join(book_dir(b['id']), 'book.pdf'))
+        except Exception: continue
+        with LOCK:
+            ix = load_index(); x = find_book(ix, b['id'])
+            if x and not x.get('sha'): x['sha'] = h; save_index(ix)
+        time.sleep(0.2)
 
 def find_book(ix, bid):
     for b in ix['books']:
@@ -2289,12 +2332,19 @@ class H(BaseHTTPRequestHandler):
             if not data.startswith(b'%PDF'): return self.err(400, '這不是 PDF 檔')
             name = os.path.basename((qs.get('name') or ['未命名'])[0])
             title = re.sub(r'\.pdf$', '', name, flags=re.I).strip() or '未命名'
+            sha = hashlib.sha256(data).hexdigest()
+            if (qs.get('force') or [''])[0] != '1':
+                with LOCK:
+                    ix = load_index(); kind, dup = find_dup(ix, sha, len(data), [name, title])
+                    if dup and kind == 'same' and any(not x.get('sha') for x in ix['books']): save_index(ix)   # 順手存下剛算的雜湊
+                if dup:
+                    return self.send(409, {'error': '書庫裡已經有《%s》' % dup.get('title'), 'dup': {'kind': kind, 'id': dup['id'], 'title': dup.get('title'), 'author': dup.get('author') or ''}})
             bid = uuid.uuid4().hex[:12]
             d = book_dir(bid); os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, 'book.pdf'), 'wb') as f: f.write(data)
             meta = {'id': bid, 'title': title, 'autoTitle': title, 'file': name, 'author': '', 'category': (qs.get('category') or [''])[0][:40], 'tags': [],
                     'status': 'unread', 'added': int(time.time() * 1000), 'opened': 0, 'pages': 0, 'lastPage': 0,
-                    'favorite': False, 'hasText': True, 'size': len(data), 'notes': 0, 'marks': 0, 'cover': False,
+                    'favorite': False, 'hasText': True, 'size': len(data), 'sha': sha, 'notes': 0, 'marks': 0, 'cover': False,
                     'importing': int(time.time() * 1000)}          # 還在抽每一頁的文字；文字上傳好就拿掉
             with LOCK:
                 ix = load_index(); ix['books'].insert(0, meta); save_index(ix)
@@ -2697,6 +2747,7 @@ def main():
     for _ in range(2): threading.Thread(target=proof_worker, daemon=True).start()   # 兩本書同時校對（每本同時 2 頁）
     threading.Thread(target=docling_setup, daemon=True).start()
     threading.Thread(target=upd_loop, daemon=True).start()
+    threading.Thread(target=sha_backfill, daemon=True).start()
     with LOCK:                                   # 上次沒做完的：接著做
         for b in load_index()['books']:
             if (b.get('ai') or {}).get('status') in ('running', 'queued'): AIQ.put(b['id'])

@@ -523,6 +523,40 @@ def translate(paras, before='', after=''):
     return [got.get(i, '') for i in range(len(paras))]
 
 
+def zh_align(items):
+    """每一項：英文段落 en、裡面畫螢光筆的部分 q、這段的中文翻譯 zh → 回傳中文裡對應 q 的那一小段（一定是 zh 裡原封不動的字；找不到就是空字串）。
+    一頁的螢光筆一次問完（Haiku，便宜）；Haiku 圈太多的（中文比英文長很多）再請 Sonnet 看一次"""
+    def ask(idx, kind):
+        L = ['[%d]\nEnglish paragraph: %s\nHIGHLIGHTED: %s\nChinese translation: %s'
+             % (k + 1, str(items[k].get('en') or '')[:2500], str(items[k].get('q') or '')[:800], str(items[k].get('zh') or '')[:2500]) for k in idx]
+        prompt = ('A reader highlighted part of an English paragraph. For each numbered item, find the SHORTEST part of the Chinese translation '
+                  'that translates exactly the HIGHLIGHTED English words — nothing from the words around it. '
+                  'Example: paragraph "Two approaches are structured telephone follow-up and telemonitoring." with HIGHLIGHTED "structured telephone follow-up" '
+                  'and translation "兩種方式是結構化電話追蹤和遠端監測。" → "結構化電話追蹤". '
+                  'If the highlight is a whole sentence, return the whole Chinese sentence. '
+                  'Copy it CHARACTER FOR CHARACTER from the Chinese translation (an exact contiguous substring). '
+                  'If nothing in the Chinese corresponds, use "". Reply with ONLY JSON: {"1": "...", "2": "..."}\n\n' + '\n\n'.join(L))
+        j = ai_json(prompt, dict, 180, kind=kind); out = {}
+        for n, k in enumerate(idx):
+            zh = str(items[k].get('zh') or ''); v = j.get(str(n + 1)) or j.get('[%d]' % (n + 1)) or ''
+            v = str(v).strip().strip('「」"“”')
+            if v and v not in zh:
+                v2 = re.sub(r'^[，。、；：！？\s]+|[，。、；：！？\s]+$', '', v)
+                v = v2 if v2 and v2 in zh else ''
+            out[k] = v
+        return out
+    def too_long(k, v):           # 中文字數大約是英文字母數的 1/3：多出很多就是圈到旁邊的字了
+        q = str(items[k].get('q') or ''); return len(v) > max(8, len(q) * 0.75)
+    got = ask(list(range(len(items))), 'fast')
+    redo = [k for k, v in got.items() if v and too_long(k, v) or not v]
+    if redo:
+        try:
+            for k, v in ask(redo, 'best').items():
+                if v and (not got.get(k) or len(v) < len(got[k])): got[k] = v
+        except RuntimeError: pass
+    return [got.get(k, '') for k in range(len(items))]
+
+
 # ---------- 文字清理（程式碼，不用 AI）：頁首頁尾、OCR 雜訊、跨頁斷字、圖表旁的碎字 ----------
 def is_text(x): return isinstance(x, str)
 
@@ -1131,7 +1165,7 @@ def proof_page(bid, pno, imgdir, kind='best'):
         pages = read_json(os.path.join(d, 'pages.json')) or []
     if pno >= len(pages): return None
     paras = [x for x in pages[pno] if is_text(x)]
-    if not paras: return {'ok': True, 'skip': 'no text'}
+    if not paras: return {'ok': True, 'skip': 'no text', 't': int(time.time())}     # 要有 t：不然每一輪都當成沒做過，一直重來
     prev = next((x for x in reversed(pages[pno - 1]) if is_text(x)), '') if pno > 0 else ''
     ref = page_ref(bid, pno, imgdir)
     if not ref: return {'ok': False, 'error': '沒有頁面圖' + ('：' + RENDER_ERR[bid] if RENDER_ERR.get(bid) else ''), 'noimg': True}
@@ -1373,7 +1407,7 @@ def proof_job(bid):
     if not textp: update_book(bid, proof={'status': 'done', 'done': 0, 'total': 0, 'fixed': 0}); return
     TP = set(textp)
     recs = lambda kind: read_json(os.path.join(d, PROOF_FILES[kind]), {}) or {}
-    checked = lambda kind: {int(k) - 1 for k, v in recs(kind).items() if str(k).isdigit() and (v or {}).get('t')}
+    checked = lambda kind: {int(k) - 1 for k, v in recs(kind).items() if str(k).isdigit() and ((v or {}).get('t') or (v or {}).get('skip'))}
     def issues(v): return bool([a for a in (v or {}).get('applied') or [] if not a.get('already')] or (v or {}).get('failed'))
     def run_round(todo, kind, workers):
         imgdir = render_pages(bid, [i + 1 for i in todo])
@@ -1412,6 +1446,9 @@ def proof_job(bid):
             update_book(bid, proof={'status': 'running', 'phase': 'rescue', 'done': k + 1, 'total': len(dpages)})
         with LOCK: pages = read_json(os.path.join(d, 'pages.json')) or []
         textp = [i for i, pg in enumerate(pages) if any(is_text(x) for x in pg)]; TP = set(textp)
+    # 第 0.7 輪：論文的第一頁（標題、作者、Abstract）：AI 看頁面圖排回正確順序，Abstract、Background、Methods… 每個標題獨立一段（只做一次）
+    if paper_front(bid):
+        with LOCK: pages = read_json(os.path.join(d, 'pages.json')) or []
     # 第 1 輪：Haiku 每一頁（Sonnet 已經看過的頁就不用）
     best_done = checked('best')
     want = [i for i in textp if i not in best_done]
@@ -1450,15 +1487,17 @@ def proof_job(bid):
     # 有圖片、表格的頁：這一頁和前後各一頁一定要 Sonnet 看（圖表旁邊最容易漏字、段落接錯）
     figp = {i for i, pg in enumerate(pages) if any(isinstance(x, dict) for x in pg)}
     flagged |= {j for i in figp for j in (i - 1, i, i + 1)}
-    seeds = set(textp[::PROOF_EVERY]) | (flagged & TP); plan = set(seeds)
+    seeds = set(textp[::PROOF_EVERY]) | (flagged & TP); plan = set(seeds); tries = {}
     while True:
-        done_set = checked('best')
+        done_set = checked('best') | {i for i, n in tries.items() if n >= 2}     # 同一頁試兩次還是失敗：這次先跳過（不要無限重來、浪費額度）
         for k, v in recs('best').items():                               # Sonnet 在抽查的頁還找到問題：前後各 2 頁也要看
             if str(k).isdigit() and int(k) - 1 in seeds and issues(v):
-                i = int(k) - 1; plan |= {j for j in range(i - PROOF_NEAR, i + PROOF_NEAR + 1) if j in TP}
+                i = int(k) - 1
+                if len(plan) < max(12, len(textp) * 0.5): plan |= {j for j in range(i - PROOF_NEAR, i + PROOF_NEAR + 1) if j in TP}   # 省額度：Sonnet 最多看一半的頁
         todo = sorted(plan - done_set)
         update_book(bid, proof={'status': 'running', 'phase': 'best', 'done': len(plan & done_set), 'total': len(plan)})
         if not todo or stop[0]: break
+        for i in todo: tries[i] = tries.get(i, 0) + 1
         run_round(todo, 'best', 2)
     total = len(plan)
     if stop[0]: update_book(bid, proof={'status': 'error', 'error': stop[0][:300]}); blog(bid, 'AI 校對停止：' + stop[0]); return
@@ -1474,7 +1513,12 @@ def proof_job(bid):
         _, fl = apply_proof(test, int(k) - 1, {'fixes': [f for f in F if 'find' in f], 'inserts': [f for f in F if 'after' in f]}, frozen, _raw_norm(d))
         if fl: hard.add(int(k) - 1)
     hard |= set(bad_pages(pages)) & checked('best')
-    top_plan = {j for i in hard for j in range(i - PROOF_TOP_NEAR, i + PROOF_TOP_NEAR + 1) if j in TP}
+    # 省額度：Opus 只看修不好的那幾頁和前後各 1 頁，一本最多 6 頁（原本前後各 5 頁，短的論文會整篇都用 Opus 看）
+    top_plan = set()
+    for i in sorted(hard):
+        nxt = top_plan | {j for j in (i - 1, i, i + 1) if j in TP}
+        if len(nxt) > 6: break
+        top_plan = nxt
     todo = sorted(top_plan - checked('top'))
     if todo:
         update_book(bid, proof={'status': 'running', 'phase': 'top', 'done': len(top_plan) - len(todo), 'total': len(top_plan)})
@@ -2114,8 +2158,63 @@ def ai_job(bid):
         threading.Thread(target=auto_cover, args=(bid,), daemon=True).start()
 
 
-def ai_clean_page(pg):
-    """用 AI 整理一頁：圖表之間的每一段文字各自整理，圖表留在原位"""
+def paper_front(bid):
+    """論文的第一頁（標題、作者、Abstract）：AI 看頁面圖排回正確順序，Abstract、Background、Methods… 每個標題獨立一段。
+    每本只做一次；第一頁畫過螢光筆、寫過筆記、翻譯過就不動。有改就回傳 True"""
+    d = os.path.join(LIB, bid); b = find_book(load_index(), bid) or {}
+    if b.get('paperFront'): return False
+    with LOCK: pages = read_json(os.path.join(d, 'pages.json')) or []
+    if not pages or not looks_paper(pages) or 0 in used_pages(read_json(os.path.join(d, 'state.json'), {})):
+        if pages: update_book(bid, paperFront=True)
+        return False
+    ok = False
+    try:
+        ref = page_ref(bid, 0, render_pages(bid, [1]))
+        new = ai_clean_page(pages[0], ref)
+        with LOCK:
+            pages = read_json(os.path.join(d, 'pages.json')) or []
+            if pages and new and 0 not in used_pages(read_json(os.path.join(d, 'state.json'), {})): pages[0] = new; save_pages(d, pages); ok = True
+        blog(bid, '論文第一頁整理好了（Abstract 等標題分開）')
+    except RuntimeError as e:
+        blog(bid, '論文第一頁整理失敗：' + str(e)[:200])
+        if re.search(r'登入|login|找不到 Claude', str(e)): return False       # 沒登入：下次再試
+    except Exception as e: blog(bid, '論文第一頁整理失敗：' + str(e)[:200])
+    update_book(bid, paperFront=True)
+    return ok
+
+
+def paper_front_worker():
+    """書庫裡已經有的論文：背景慢慢把第一頁整理好（每本一次）"""
+    time.sleep(90)
+    while True:
+        wait_session()
+        try:
+            todo = [b['id'] for b in load_index().get('books', []) if not b.get('paperFront') and not b.get('importing') and (b.get('proof') or {}).get('status') in ('done', None)
+                    and (b.get('parse') or {}).get('status') not in ('running', 'queued')]
+            for bid in todo:
+                wait_session(); paper_front(bid); time.sleep(5)
+        except Exception as e: print('paper_front_worker', e)
+        time.sleep(600)
+
+
+def looks_paper(pages):
+    """像不像研究論文：前兩頁有 Abstract（或 IMPORTANCE、OBJECTIVE 這種結構化摘要的標題）、doi、Keywords…"""
+    T = [x.strip() for pg in pages[:2] for x in pg if is_text(x)]
+    sc = 0
+    if any(re.match(r'(?i)^(abstract|a\s?bs\s?tr\s?ac\s?t|summary)\b', t) for t in T): sc += 2
+    if sum(1 for t in T if re.match(r'^(IMPORTANCE|OBJECTIVES?|BACKGROUND|METHODS|RESULTS|CONCLUSIONS?|OBSERVATIONS|DESIGN|FINDINGS|AIMS?)\b', t)) >= 2: sc += 2
+    if any(re.search(r'(?i)\bdoi[:.\s]*10\.\d|doi\.org/10\.', t) for t in T): sc += 1
+    if any(re.match(r'(?i)^(keywords?|key words)\b', t) for t in T): sc += 1
+    sc += min(2, sum(1 for t in T if re.match(r'^(Aims?|Background|Objectives?|Purpose|Methods|Results|Conclusions?|Findings)[:.]?\s+[A-Z]', t) and len(t) > 60))
+    if any(re.match(r'(?i)^(introduction|methods|results|discussion|summary)$', t) for t in T): sc += 1
+    if any(re.search(r'(?i)\breceived\b.{0,40}\b(accepted|revised)\b', t) for t in T): sc += 1
+    return sc >= 3 and len(pages) <= 250
+
+
+def ai_clean_page(pg, ref=None):
+    """用 AI 整理一頁：圖表之間的每一段文字各自整理，圖表留在原位。
+    ref：這一頁的頁面圖（page_ref 的結果）。有圖就請 AI 看圖排回正確的閱讀順序（論文的雙欄、側欄），
+    論文的 Abstract、Background、Methods… 每個標題都要獨立一段、放在它自己的內文前面"""
     segs, cur = [], []
     for x in pg:
         if is_text(x): cur.append(x)
@@ -2128,9 +2227,22 @@ def ai_clean_page(pg):
               'running headers/footers, page numbers, OCR noise and stray figure labels. Return the cleaned list of paragraphs for each key: '
               'merge pieces that belong to one paragraph, split ones that were wrongly joined, rejoin hyphenated words, keep headings as '
               'their own paragraphs, remove headers/footers/page numbers/noise. Fix obvious OCR errors (e.g. "Ta king" -> "Taking"), but do '
-              'NOT translate, summarize or reword anything else. Reply with ONLY a JSON object with the same keys.\n\n%s'
-              % json.dumps(chunk, ensure_ascii=False))
-    res = ai_json(prompt, dict, 420, kind='best')
+              'NOT translate, summarize or reword anything else. '
+              'If this is a research paper: every section label (Abstract, Background, Aims, Methods, Results, Conclusions, Keywords, '
+              'IMPORTANCE, OBSERVATIONS, CONCLUSIONS AND RELEVANCE, etc.) must be its own paragraph placed directly before the text it labels — '
+              'never glued to the start of a paragraph, and never several labels stacked together before their texts. '
+              'Text from side columns or margins (affiliations, reprint addresses, copyright, download notices) that got mixed into body '
+              'paragraphs must be pulled out into its own paragraphs at the end of that key, so the body reads continuously. '
+              '%sReply with ONLY a JSON object with the same keys.\n\n%s'
+              % (('Look at the page image %s first and use it to put everything in the correct reading order (columns, boxes). ' % ref[0]) if ref else '',
+                 json.dumps(chunk, ensure_ascii=False)))
+    if ref:
+        r = run_claude(prompt, ai_model('best'), 420, ('--allowedTools', 'Read', '--add-dir', ref[1]))
+        m = re.search(r'\{[\s\S]*\}', r.stdout or '')
+        try: res = json.loads(m.group(0)) if r.returncode == 0 and m else None
+        except ValueError: res = None
+        if not isinstance(res, dict): res = ai_json(prompt.replace('Look at the page image %s first and use it to put everything in the correct reading order (columns, boxes). ' % ref[0], ''), dict, 420, kind='best')
+    else: res = ai_json(prompt, dict, 420, kind='best')
     out = []
     for i, s in enumerate(segs):
         if not isinstance(s, list): out.append(s); continue
@@ -2410,7 +2522,10 @@ class H(BaseHTTPRequestHandler):
                     if not (0 <= pno < len(pages)): return self.err(400, '沒有這一頁')
                     if pno in used_pages(read_json(os.path.join(d, 'state.json'), {})): return self.err(409, '這一頁已經有螢光筆、筆記或翻譯，整理後位置會跑掉')
                     pg = pages[pno]
-                try: new = ai_clean_page(pg)
+                ref = None
+                try: ref = page_ref(bid, pno, render_pages(bid, [pno + 1]))
+                except Exception: ref = None
+                try: new = ai_clean_page(pg, ref)
                 except RuntimeError as e: return self.err(502, str(e))
                 with LOCK:
                     pages = read_json(os.path.join(d, 'pages.json')) or []
@@ -2463,6 +2578,11 @@ class H(BaseHTTPRequestHandler):
                     write_json(os.path.join(d, 'state.json'), st)
                     update_book(bid, notes=notes, marks=marks)
                 return self.send(200, {'ok': True, 'notes': notes, 'marks': marks})
+            if sub == 'zh-align' and m == 'POST':      # 英文畫的螢光筆 → 中文翻譯裡對應的那幾個字
+                items = [x for x in (self.body_json().get('items') or []) if isinstance(x, dict)][:40]
+                if not items: return self.send(200, {'zh': []})
+                try: return self.send(200, {'zh': zh_align(items)})
+                except RuntimeError as e: return self.err(502, str(e))
             if sub == 'translate' and m == 'POST':
                 j = self.body_json(); paras = [str(x) for x in (j.get('paras') or []) if isinstance(x, str)]
                 if not paras: return self.err(400, '這一頁沒有文字')
@@ -2788,6 +2908,7 @@ def main():
     threading.Thread(target=sha_backfill, daemon=True).start()
     threading.Thread(target=colloc_worker, daemon=True).start()
     threading.Thread(target=phrase_type_worker, daemon=True).start()
+    threading.Thread(target=paper_front_worker, daemon=True).start()
     with LOCK:                                   # 上次沒做完的：接著做
         for b in load_index()['books']:
             if (b.get('ai') or {}).get('status') in ('running', 'queued'): AIQ.put(b['id'])

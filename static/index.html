@@ -437,6 +437,8 @@ body.rfocus:has(#vRead:not([hidden])) #barShow{display:block}
 .para.hd{text-align:center;margin:1.4em auto .9em}
 .para.hd .ptx{text-indent:0;text-align:center;font-weight:600;font-size:calc(var(--fs) * 1.35);line-height:1.3;letter-spacing:.01em}
 .para.hd.sub{text-align:left;margin:1.1em auto .5em}
+/* 文章裡沒有標題那一行、由 App 補上的標題：跟內文的標題同一種字 */
+.rtitle .para.hd{font-family:var(--f-read);font-size:calc(var(--fs) * 1.35);font-weight:600;line-height:1.3;letter-spacing:.01em;color:var(--pink)}
 .para.hd.sub .ptx{text-align:left;font-size:calc(var(--fs) * 1.08)}
 /* 論文（期刊風）：Abstract、Introduction 這種大標題置中、拉開字距的大寫小字；Aims、Methods 這種小標粗體接在句首（Aims. Telemonitoring…）；其他小標題粗體靠左 */
 .para.hd.sec{text-align:left;margin:1.1em auto .35em}

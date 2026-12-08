@@ -325,7 +325,7 @@ mark.hl.lit{box-shadow:0 0 0 2px var(--ink)}
 :root[data-theme="dark"]{--vw:#4fd1bd;--ph:#a99cff;--pi:#f2a35e}
 @media (prefers-color-scheme:dark){:root[data-theme="system"]{--vw:#4fd1bd;--ph:#a99cff;--pi:#f2a35e}}
 .vw{text-decoration:underline;text-decoration-color:var(--vw);text-decoration-thickness:2.5px;text-underline-offset:5px;text-decoration-skip-ink:none;cursor:pointer}
-.vw{white-space:nowrap}
+.vw{white-space:nowrap}.vw.mw{white-space:normal}
 .vw.last::after{content:"◆";display:inline-block;position:absolute;right:-.62em;top:-.2em;line-height:1;text-indent:0;text-decoration:none;font-size:.45em;color:var(--vw);vertical-align:super;margin-left:2px;font-family:sans-serif}
 .vw:hover{background:color-mix(in srgb,var(--vw) 12%,transparent);border-radius:3px}
 .ph{text-decoration:underline;text-decoration-skip-ink:none;text-decoration-color:var(--ph);text-decoration-thickness:2.5px;text-underline-offset:4px;cursor:pointer}
@@ -469,7 +469,8 @@ body.rfocus:has(#vRead:not([hidden])) #barShow{display:block}
 .ptx.rag{text-align:left;overflow-wrap:anywhere}
 .para.meta .zh,.para.refs .zh{font-size:calc(var(--fs) * .74)}
 .para.refs .ptx{font-size:calc(var(--fs) * .82);line-height:1.5;text-indent:0}
-.para.cap .ptx::first-letter{float:left;font-size:3.3em;line-height:.82;padding:.06em .08em 0 0;font-weight:600;color:var(--pink)}
+/* 開頭大字用真的元素，不用 ::first-letter：App（WebKit）在 ::first-letter 的段落裡選字，位置會少算一個字 */
+.para.cap .ptx .dcap{float:left;font-size:3.3em;line-height:.82;padding:.06em .08em 0 0;font-weight:600;color:var(--pink)}
 .zh{color:var(--pmuted);border-left-color:var(--pline);text-indent:0}
 .runhead{flex:1;min-width:0;text-align:center;font-family:var(--f-read);font-variant:small-caps;letter-spacing:.12em;font-size:12.5px;color:var(--pmuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .folio{font-family:var(--f-read);font-size:13px;color:var(--pmuted);letter-spacing:.08em;white-space:nowrap}
@@ -522,7 +523,8 @@ dialog.setdlg form{display:flex;flex-direction:column;max-height:min(86vh,860px)
 .sw-toggle input:checked+span::after{transform:translateX(18px)}
 .sw-toggle input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 @media (max-width:560px){.srow{flex-direction:column;align-items:stretch;gap:6px}.sc select,.sc input[type=text]{width:100%}}
-.vw.last,.ph.last{position:relative;margin-right:.12em}
+/* 不能加 margin：一加，行寬變了、整段重新斷行，左右對齊就把字拉開（底線不能改變排版） */
+.vw.last,.ph.last{position:relative}
 /* ---------- 章節頁、章節標籤 ---------- */
 .para.dv1{margin-top:min(22vh,190px)!important}
 .para.dvl,.para.dvt,.para.dvs{max-width:none;text-align:center;margin-left:auto;margin-right:auto}
@@ -1334,7 +1336,7 @@ function renderPara(t,M,rin){
         return (unit||'')+`<span class="cite"${ok(n)?` data-cite="${n.join(',')}" role="button" tabindex="0"`:''}>${c}</span>`+m.slice(c.length); });
       if(nR) x=x.replace(/\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\]/g,(all,c)=>{ const n=citeNums(c); return ok(n)?`<span class="cite cb" data-cite="${n.join(',')}" role="button" tabindex="0">${all}</span>`:all; }); }
     if(rin&&b<=rin) x=`<span class="rin${b===rin?' rlast':''}${/[a-z]/.test(t.slice(0,rin))?'':' caps'}${b===rin&&/[:.]/.test(t[rin]||'')?' punct':''}">${x}</span>`; const u=U.find(u=>u[0]<=a&&u[1]>=b), r=H.find(r=>r[0]<=a&&r[1]>=b);
-    if(u){ const tg=u[2]==='ph'&&PHRM[u[3]]?PIT(PHRM[u[3]].x):''; x=`<span class="${u[2]}${tg?' pi':''}${u[1]===b?' last':''}" data-${u[2]}="${u[3]}"${tg?` data-tg="${tg}"`:''}>${x}</span>`; }
+    if(u){ const tg=u[2]==='ph'&&PHRM[u[3]]?PIT(PHRM[u[3]].x):''; x=`<span class="${u[2]}${tg?' pi':''}${u[2]==='vw'&&/\s/.test(t.slice(u[0],u[1]))?' mw':''}${u[1]===b?' last':''}" data-${u[2]}="${u[3]}"${tg?` data-tg="${tg}"`:''}>${x}</span>`; }
     if(r) x=`<mark class="hl c${r[2]}${r[3]&&ST.notes[r[3]]?' noted':''}" data-s="${r[0]}"${r[3]?` data-nid="${r[3]}"`:''}${r[3]&&ST.notes[r[3]]?` title="${esc(String(ST.notes[r[3]].text||'').slice(0,120))}"`:''}>${x}</mark>`;
     h+=x; }
   return h; }
@@ -1410,7 +1412,7 @@ function detectPaper(){ const P=(BOOK.pages||[]).slice(0,3).flat().filter(isTxt)
   if(P.some(t=>{ const k=secKey(t); return k==='abstract'||k==='structured graphical abstract'; })||P.some(t=>/^abstract\b/i.test(t.trim()))) sc+=2;
   if(P.some(t=>/\bdoi[:.\s]*10\.\d|doi\.org\/10\./i.test(t))) sc++;
   if(P.some(t=>/^(keywords?|key words)\b/i.test(t.trim()))) sc++;
-  if(P.filter(t=>runIn(t)).length>=2) sc++;
+  if(P.filter(t=>runIn(t)||secKey(t)).length>=2) sc++;      // 句首小標（Aims. …），或 AI 整理後獨立成一行的小標（IMPORTANCE、OBSERVATIONS）
   if(P.some(t=>/^(introduction|background|methods)$/i.test(t.trim()))) sc++;
   if(P.some(t=>/\b(et al\.|randomi[sz]ed|meta-analysis|systematic review|cohort|confidence interval|journal)\b/i.test(t))) sc+=.5;
   BOOK.paper=sc>=2.5;
@@ -1468,18 +1470,18 @@ function pageRows(){      // 這一頁（PG）的段落、圖表
       if(on&&!kind[i].includes('hd')) abs[i]=true; else on=false; }); }
   const RA=PAP&&BOOK.refAt, isRef=i=>RA&&(PG>RA[0]||PG===RA[0]&&i>RA[1])&&!kind[i].includes('hd');
   // 字母被拆開的標題（A bs tr ac t）：沒畫螢光筆就顯示成正常的字
-  const shown=(t,i)=>{ const M=ST.marks[mkey(PG,i)]||[]; if(PAP&&kind[i].includes('sec')&&!M.length&&/\b[a-z]{1,2}\s[a-z]{1,2}\b/i.test(t)){ const k=secKey(t); if(k&&k.replace(/\s/g,'')!==secNorm(t)) return esc(k.replace(/\b\w/g,c=>c.toUpperCase())); } return renderPara(t,M,rin[i]); };
+  const shown=(t,i)=>{ const M=ST.marks[mkey(PG,i)]||[]; if(PAP&&kind[i].includes('sec')&&!M.length&&/\b[a-z]{1,2}\s[a-z]{1,2}\b/i.test(t)){ const k=secKey(t); if(k&&k!==secNorm(t)) return esc(k.replace(/\b\w/g,c=>c.toUpperCase())); } return renderPara(t,M,rin[i]); };
   // 期刊風：Aims、Methods 這種單獨一行的小標，接到下一段的句首（Aims. Telemonitoring…）；那一行本身不顯示（沒畫螢光筆的才這樣做）
   const lead=P.map(()=>null), merged=P.map(()=>false);
   if(PAP) P.forEach((t,i)=>{ if(!isTxt(t)||!kind[i].includes('sec')||kind[i].includes('major')||t.trim().length>45||(ST.marks[mkey(PG,i)]||[]).length) return;
     const nx=P[i+1]; if(!isTxt(nx)||kind[i+1].includes('hd')||kind[i+1].includes('meta')||rin[i+1]) return;
-    const k=secKey(t), sp=k&&k.replace(/\s/g,'')!==secNorm(t); merged[i]=true;
+    const k=secKey(t), sp=k&&k!==secNorm(t); merged[i]=true;
     lead[i+1]={en:sp?k.replace(/^\w/,c=>c.toUpperCase()):t.trim().replace(/[:.]$/,''), zh:ST.zh[PG]?String(ST.zh[PG][i]||'').replace(/^\s*\[\d+\]\s*/,'').replace(/[:：。.]$/,'').trim():''}; });
   const DIV=isDivider(P);
   if(!P.length) return BOOK.meta.hasText
     ? `<div class="r2 rc blankpg" data-i="0"><div class="L"><button type="button" class="linkbtn" data-mode-go="pdf" title="這一頁沒有文字（原書的空白頁或整頁圖）">看原始頁面</button></div></div>`      // 原書的空白頁：就是空白的一頁
     : `<div class="r2 rc" data-i="0"><div class="L"><div class="notext">這本 PDF 是掃描圖片，抽不出文字。<br><button type="button" class="small" style="margin-top:10px" data-mode-go="pdf">看原始頁面</button></div></div></div>`;
-  return P.map((t,i)=>!isTxt(t)?`<div class="r2 rc" data-fi="${i}"><div class="L">${figHtml(t,i)}</div></div>`:`<div class="r2 rc${merged[i]?' merged':''}" data-i="${i}"><div class="L"><div class="para${lead[i]?' haslead':''}${/^• /.test(t)?' li':''}${DIV?(isLabel(t)?' dvl':i===P.findIndex(x=>isTxt(x)&&!isLabel(x))?' dvt':' dvs'):''}${DIV&&i===0?' dv1':''}${!DIV&&isLabel(t)?' lbl':''}${kind[i].includes('hd')?' hd':''}${kind[i].includes('tl')?' tl':''}${kind[i].includes('meta')?' meta':''}${kind[i].includes('hd')&&(!isHead(t)||PAP)?' sub':''}${kind[i].includes('cap')?' cap':''}${kind[i].includes('sec')?' sec':''}${kind[i].includes('major')?' major':''}${kind[i].includes('ptitle')?' ptitle':''}${abs[i]?' abs':''}${rin[i]?' hasrin':''}${isRef(i)?' refs':''}" id="en${PG}_${i}">${lead[i]?`<span class="flab">${esc(lead[i].en)}</span>`:''}<div class="ptx${kind[i].includes('noind')||abs[i]||rin[i]?' noind':''}${/[^\s]{26,}/.test(t)?' rag':''}" lang="en" data-k="${i}">${shown(t,i)}</div>${zhHtml(i,lead[i]&&lead[i].zh)}</div></div></div>`).join(''); }
+  return P.map((t,i)=>!isTxt(t)?`<div class="r2 rc" data-fi="${i}"><div class="L">${figHtml(t,i)}</div></div>`:`<div class="r2 rc${merged[i]?' merged':''}" data-i="${i}"><div class="L"><div class="para${lead[i]?' haslead':''}${/^• /.test(t)?' li':''}${DIV?(isLabel(t)?' dvl':i===P.findIndex(x=>isTxt(x)&&!isLabel(x))?' dvt':' dvs'):''}${DIV&&i===0?' dv1':''}${!DIV&&isLabel(t)?' lbl':''}${kind[i].includes('hd')?' hd':''}${kind[i].includes('tl')?' tl':''}${kind[i].includes('meta')?' meta':''}${kind[i].includes('hd')&&(!isHead(t)||PAP)?' sub':''}${kind[i].includes('cap')?' cap':''}${kind[i].includes('sec')?' sec':''}${kind[i].includes('major')?' major':''}${kind[i].includes('ptitle')?' ptitle':''}${abs[i]?' abs':''}${rin[i]?' hasrin':''}${isRef(i)?' refs':''}" id="en${PG}_${i}">${lead[i]?`<span class="flab">${esc(lead[i].en)}</span>`:''}<div class="ptx${kind[i].includes('noind')||abs[i]||rin[i]?' noind':''}${/[^\s]{26,}/.test(t)?' rag':''}" lang="en" data-k="${i}">${kind[i].includes('cap')?shown(t,i).replace(/^((?:<[^>]+>)*)([A-Za-z])/,'$1<span class="dcap">$2</span>'):shown(t,i)}</div>${zhHtml(i,lead[i]&&lead[i].zh)}</div></div></div>`).join(''); }
 function renderPage(){
   const sh=$('sheet'), n=nPages(); TWO=twoOK(); PG=nearVis(PG,1);
   const V=visPages(), pos=Math.max(0,V.indexOf(PG)), bp=TWO?pos-(pos%2):pos; BASE=V[bp]; PG=BASE;
@@ -1941,12 +1943,16 @@ function phrRegex(key){ key=String(key||'').trim(); if(!key||/[一-鿿]/.test(ke
   if(lit<2) return null;
   const src=segs.map(s=>s==='GAP'?"(?:[\\w'’,-]+\\s+){1,6}?":s).join('\\s+').replace(/\\s\+\(\?:\[/g,'\\s+(?:[');
   try{ return new RegExp("(?<![A-Za-z-])(?<![A-Za-z]['’])"+src+"(?![A-Za-z-])(?!['’][A-Za-z])",'gi'); }catch(e){ return null; } }
-const vocOf=m=>{ const L=m.toLowerCase().replace(/’/g,"'"); return VOCM.find(v=>v.k===L)||VOCM.find(v=>L.startsWith(v.k)&&L.length-v.k.length<=3); };
+const vocOf=m=>{ const L=m.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' '); return VOCM.find(v=>v.k===L)||VOCM.find(v=>L.startsWith(v.k)&&L.length-v.k.length<=3); };
 async function loadMarks(){
   try{ VLIST=await api.get('/api/vocab'); PLIST=await api.get('/api/phrases'); }catch(e){ VLIST=VLIST||[]; PLIST=PLIST||[]; }
-  VOCM=VLIST.filter(v=>/^[a-z][a-z'’-]{2,}$/i.test(v.w)&&!/\s/.test(v.w));
+  buildMarks();
+}
+function buildMarks(){      // 用手上的單字、句型清單重畫底線
+  VLIST=VLIST||[]; PLIST=PLIST||[];
+  VOCM=VLIST.filter(v=>/^[a-z][a-z'’-]*( [a-z][a-z'’-]*){0,3}$/i.test(v.k||'')&&v.k.length>=3);      // 單字，或四個字以內的片語（participate in、side by side）
   const e2=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), ws=[...new Set(VOCM.map(v=>v.k))].sort((a,b)=>b.length-a.length);
-  VOCRE=ws.length?new RegExp("(?<![A-Za-z-])(?<![A-Za-z]['’])("+ws.map(e2).join('|')+")(?:s|es|d|ed|ing|ly)?(?![A-Za-z-])(?!['’][A-Za-z])",'gi'):null;
+  VOCRE=ws.length?new RegExp("(?<![A-Za-z-])(?<![A-Za-z]['’])("+ws.map(w=>e2(w).replace(/ /g,'\\s+')).join('|')+")(?:s|es|d|ed|ing|ly)?(?![A-Za-z-])(?!['’][A-Za-z])",'gi'):null;
   PHRM=PLIST.filter(x=>x.status==='done').map(x=>({x,re:phrRegex(x.key)||(String(x.text||'').split(/\s+/).length<=6?phrRegex(x.text):null)})).filter(o=>o.re);
   colCounts();
   if(BOOK&&MODE==='text'&&!$('vRead').hidden) renderPage();
@@ -2017,8 +2023,13 @@ function colHtml(c){ if(c==null) return ''; if(c==='busy') return '<div><div cla
     <div class="ws">${it.words.map((w,i)=>`<span title="${esc((it.grams||[])[i]||'')}：每十億字約 ${esc(String((it.freq||[])[i]||0))} 次">${esc(w)}<i style="width:${Math.max(3,Math.round(26*Math.sqrt(((it.freq||[])[i]||0)/mx)))}px"></i></span>`).join('')}</div>
     ${it.ex?`<div class="cx">${esc(it.ex)}${it.zh?`<small>${esc(it.zh)}</small>`:''}</div>`:it.zh?`<div class="cx"><small>${esc(it.zh)}</small></div>`:''}</div>`).join('')}</div></div>
     ${(c.avoid||[]).length?`<div class="avd"><div class="lab">容易用錯</div>${c.avoid.map(a=>`<div>✕ <s>${esc(a.wrong)}</s> → ✓ <b>${esc(a.right)}</b></div>`).join('')}</div>`:''}`; }
-async function saveWord(w,ctx){ try{ const j=await api.post('/api/vocab/add',{w,ctx:ctx||'',title:BOOK?BOOK.meta.title:'',book:BOOK?BOOK.meta.id:'',page:BOOK?PG:null}); const m=((j.meaning||{}).t||'').slice(0,60);
-  toast((j.dup?'已經在字典裡了 ◆ ':'已收進字典 ◆ ')+`<b>${esc(w)}</b>`+(m?'：'+esc(m):''),4000); await loadMarks(); if(!$('vLib').hidden) renderLib(true); return j; }catch(e){ toast('收藏失敗：'+esc(e.message)); } }
+async function saveWord(w,ctx){
+  w=String(w).normalize('NFKC');      // ﬁ、ﬂ 連字拆回 fi、fl
+  // 先畫底線再去查字典（查字典要連網，可能要幾秒）；存失敗再拿掉
+  const k0=String(w).toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9' -]/g,'').trim();
+  if(k0&&VLIST&&!VLIST.some(v=>v.k===k0)){ VLIST.unshift({w:String(w).trim(),k:k0,tmp:1}); buildMarks(); }
+  try{ const j=await api.post('/api/vocab/add',{w,ctx:ctx||'',title:BOOK?BOOK.meta.title:'',book:BOOK?BOOK.meta.id:'',page:BOOK?PG:null}); const m=((j.meaning||{}).t||'').slice(0,60);
+  toast((j.dup?'已經在字典裡了 ◆ ':'已收進字典 ◆ ')+`<b>${esc(w)}</b>`+(m?'：'+esc(m):''),4000); await loadMarks(); if(!$('vLib').hidden) renderLib(true); return j; }catch(e){ if(VLIST&&VLIST.some(v=>v.tmp)){ VLIST=VLIST.filter(v=>!v.tmp); buildMarks(); } toast('收藏失敗：'+esc(e.message)); } }
 async function savePhrase(text,ctx){ try{ const j=await api.post('/api/phrase/add',{text,ctx:ctx||'',title:BOOK?BOOK.meta.title:'',book:BOOK?BOOK.meta.id:'',page:BOOK?PG:null}); toast(j.dup?'這句已經收藏過了':'已收藏句子 ✦ AI 正在整理句型，好了會在文章裡畫底線'); await loadMarks(); if(!j.dup) phrWatch(j.id); }catch(e){ toast('收藏失敗：'+esc(e.message)); } }
 function phrWatch(id,n){ n=n||0; if(n>60) return; setTimeout(async()=>{ try{ const L=await api.get('/api/phrases'), x=L.find(y=>y.id===id||String(y.id).startsWith(id+'-'));
   if(!x||x.status==='error') return loadMarks(); if(x.status==='done') return loadMarks(); }catch(e){} phrWatch(id,n+1); },n<5?2000:4000); }

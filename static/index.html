@@ -796,6 +796,7 @@ mark.noted{--nb:color-mix(in srgb,var(--pink,var(--ink)) 55%,transparent)}
 .gk-turn::after{color:#A32D2D;background:#FCEBEB}.gk-cause::after{color:#0F6E56;background:#E1F5EE}
 .gc1::after{color:#712B13;background:#FAECE7}.gc2::after{color:#3C3489;background:#EEEDFE}.gc3::after{color:#085041;background:#E1F5EE}
 .gl::after{--gd:0}
+.gl.gm::after{font-weight:900;font-size:12px}
 :root[data-theme="dark"] .gl::after{filter:brightness(1.7) saturate(.8)}
 :root[data-theme="dark"] :is(.gc1,.gc2,.gc3,.gk-turn,.gk-cause)::after{filter:brightness(1.5);background:color-mix(in srgb,currentColor 20%,transparent)}
 @media (prefers-color-scheme:dark){:root[data-theme="system"] .gl::after{filter:brightness(1.7) saturate(.8)}:root[data-theme="system"] :is(.gc1,.gc2,.gc3,.gk-turn,.gk-cause)::after{filter:brightness(1.5);background:color-mix(in srgb,currentColor 20%,transparent)}}
@@ -1533,6 +1534,8 @@ function grResolve(t,L,P,i,p){ let cur=0; const out=[];
       for(let j=i-1;P&&ts<0&&j>=0;j--){ if(!isTxt(P[j])) continue; for(let x=grFind(P[j],m.to,0);x>=0;x=grFind(P[j],m.to,x+1)){ ts=x; ti=j; } }
       if(ts>=0){ o.ti=ti; o.ts=ts; o.te=ts+m.to.length; } }
     out.push(o); });
+  const br=out.filter(g=>g.k==='CL'||g.k==='PH');            // 主幹：不在任何子句、片語括號裡的 S／V／O（只有底下的標籤加粗）
+  out.forEach(g=>{ if(['S','V','BEV','AUX','PP','ING','O'].includes(g.k)&&!br.some(c=>c.s<=g.s&&c.e>=g.e)) g.main=1; });
   return out; }
 function grClose(G,a){ return G.filter(g=>g.e===a).sort((x,y)=>y.s-x.s).map(g=>{
   if(g.k==='CL'||g.k==='PH'){ const b=gbr(g); return `<i class="gb gb${b[2]}" data-b="${b[1]}" data-g="${gid(g)}"></i>`; }
@@ -1541,7 +1544,7 @@ function grClose(G,a){ return G.filter(g=>g.e===a).sort((x,y)=>y.s-x.s).map(g=>{
 function grOpen(G,a){ return G.filter(g=>g.s===a).sort((x,y)=>y.e-x.e).map(g=>{ const id=gid(g);
   if(g.k==='CL'||g.k==='PH'){ const b=gbr(g); const nm=String(g.t||GKN[g.k]).replace(/（[^）]*）|\([^)]*\)/g,'').trim()||GKN[g.k]; return `<i class="gl up gc${b[2]}" data-g="${id}" data-l="${esc(nm)}"></i><i class="gb gb${b[2]}" data-b="${b[0]}" data-g="${id}"></i>`; }
   if(g.k==='PRON'||g.k==='RELP'){ const to=String(g.to||'?'); return `<i class="gl up gc2" data-g="${id}" data-gp="${id}" data-lf="${esc((g.k==='RELP'?'關代 = ':'= ')+(to.length>26?to.slice(0,24)+'…':to))}" data-l="${esc((g.k==='RELP'?'關代 = ':'= ')+(to.length>26?to.slice(0,24)+'…':to))}"></i>`; }
-  const L=GK[g.k]; return L?`<i class="gl gk-${L[1]}" data-g="${id}" data-l="${esc(L[0])}"></i>`:''; }).join(''); }
+  const L=GK[g.k]; return L?`<i class="gl gk-${L[1]}${g.main?' gm':''}" data-g="${id}" data-l="${esc(L[0])}"></i>`:''; }).join(''); }
 function grWrap(G,a,b,x){    // S／V／O 的底線；代名詞、關代變紫色
   const cov=G.filter(g=>g.s<=a&&g.e>=b), u=cov.filter(g=>GUL[g.k]).sort((p,q)=>(p.e-p.s)-(q.e-q.s))[0], pr=cov.find(g=>g.k==='PRON'||g.k==='RELP');
   const w=u||pr||cov.filter(g=>GK[g.k]).sort((p,q)=>(p.e-p.s)-(q.e-q.s))[0]; if(!w) return x;
@@ -1591,7 +1594,7 @@ function grCard(el){ const g=grOf(el.dataset.g); if(!g) return; hideCard(); grUn
   const PK=['CL','PH','TONE','V','PP','ING','ADV','ADJ','TURN','CAUSE'].includes(g.k); let PA=null, PB=PK, PE='';
   const loadPara=()=>{ PB=true; PE=''; if(d.isConnected) paint(); api.post('/api/paraphrase',{text:sentenceAt(t,g.s),focus:g.q,kind:name}).then(j=>{ PA=j; }).catch(e=>{ PE=e.message; }).finally(()=>{ PB=false; if(d.isConnected) paint(); }); };
   const paint=()=>{ d.innerHTML=`<div class="grh"><span class="grt"><span class="grq" lang="en">${esc(g.q.length>60?g.q.slice(0,58)+'…':g.q)}</span><span class="grk">${esc(name)}</span></span><button type="button" class="ib ghost grask" data-gq title="還是不懂：請 AI 再解釋一次" aria-label="還是不懂，問 AI">?</button><button type="button" class="ib ghost" data-gx aria-label="關閉"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    ${PA&&PA.full?`<div class="grr grfull"><b>原本的句子</b><span><span lang="en">${md(PA.full)}</span>${PA.fullzh?`<small>${esc(PA.fullzh)}</small>`:''}</span></div>`:PB&&['CL','PH','PP','ING'].includes(g.k)?'<div class="grr grfull"><b>原本的句子</b><span class="note"><span class="spin"></span>還原省略的字…</span></div>':''}
+    ${['PH','PP','ING'].includes(g.k)&&grHasFull(PA,sentenceAt(t,g.s))?`<div class="grr grfull"><b>原本的句子</b><span><span lang="en">${md(PA.full)}</span>${PA.fullzh?`<small>${esc(PA.fullzh)}</small>`:''}</span></div>`:PB&&['PH','PP','ING'].includes(g.k)?'<div class="grr grfull"><b>原本的句子</b><span class="note"><span class="spin"></span>還原省略的字…</span></div>':''}
     ${g.to?row('指的是',g.to):''}${row('通常',g.a)}${row('這裡',g.b)}${row('為什麼',g.w)}${!g.a&&!g.b&&!g.w?'<div class="note">這個標記沒有解釋：按 ? 請 AI 說明</div>':''}
     ${PK?`<div class="grpara">${paraHtml(PA,PB,PE)}</div>`:''}
     ${H.length?`<div class="grai">${H.map((h,n)=>`${n?`<div class="askq">${esc(h.q)}</div>`:''}<div class="aska">${h.a==null?'<span class="note"><span class="spin"></span>AI 解釋中…</span>':h.err?`<span class="err">${esc(h.err)}</span>`:md(h.a)}</div>`).join('')}
@@ -1610,14 +1613,28 @@ function grRange(p,i,s,e){ const el=$('sheet').querySelector(`[data-side="${p}"]
   const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT); let n, at=0, r=document.createRange(), ok=0;
   while((n=tw.nextNode())){ const L=n.data.length; if(!ok&&s<=at+L){ r.setStart(n,s-at); ok=1; } if(ok&&e<=at+L){ r.setEnd(n,e-at); return r; } at+=L; }
   return null; }
+// 「原本的句子」只在真的有補字、改字時顯示（AI 給的跟原句一樣，或沒有標出補回的字，就不顯示）
+function grHasFull(P,orig){ if(!P||!P.full||!/\*\*[^*]+\*\*/.test(P.full)) return false;
+  const n=x=>String(x||'').replace(/\*\*/g,'').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/\s+/g,' ').trim().toLowerCase();
+  return n(P.full)!==n(orig); }
+// 不同行：從代名詞的上緣（或下緣）畫一條往旁邊彎的弧線到指的字的下緣（或上緣），不會直直穿過好幾行
+function grArc(ra,rb){ const up=rb.top<ra.top, x1=ra.left+ra.width/2, x2=rb.left+Math.min(rb.width,200)/2, side=Math.abs(x2-x1)<60;
+  const y1=side?(up?ra.top+2:ra.bottom-2):ra.top+1, y2=side?(up?rb.bottom+1:rb.top-1):rb.top+1;     // 往上拱的：兩端都落在字的上緣；往旁邊彎的：從字的上下緣接過去
+  const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy)||1, mx=(x1+x2)/2, my=(y1+y2)/2, bend=Math.min(130,Math.max(44,L*.24));
+  let nx=-dy/L, ny=dx/L;                                       // 垂直方向：左右差很多就往上拱（像同一行的箭頭），差不多正上方就往版面比較空的那一側彎
+  if(Math.abs(dx)>=60){ if(ny>0){ nx=-nx; ny=-ny; } } else { const want=mx>innerWidth/2?-1:1; if(Math.sign(nx||1)!==want){ nx=-nx; ny=-ny; } }
+  return `M${x1} ${y1} Q ${mx+nx*bend} ${my+ny*bend}, ${x2} ${y2}`; }
 function grHover(id){ const g=grOf(id); if(!g||g.ti==null) return; grUnhover();
   const a=grRange(g.p,g.i,g.s,g.e), b=grRange(g.p,g.ti,g.ts,g.te); if(!a||!b) return;
-  const ra=a.getClientRects()[0], rbs=[...b.getClientRects()].filter(r=>r.width>0), rb=rbs[0]; if(!ra||!rb||!rb.height) return;
+  const ra=[...a.getClientRects()].find(r=>r.width>0)||a.getClientRects()[0], rbs=[...b.getClientRects()].filter(r=>r.width>0); if(!ra||!rbs.length) return;
+  // 指的字跨好幾行：箭頭指到離代名詞最近的那一行（那一行最寬的一段），不要繞去最遠的第一個字
+  const near=Math.min(...rbs.map(r=>Math.abs(r.top-ra.top))), ln=rbs.filter(r=>Math.abs(Math.abs(r.top-ra.top)-near)<4), l0=Math.min(...ln.map(r=>r.left)), l1=Math.max(...ln.map(r=>r.right));
+  const rb={left:l0,right:l1,width:l1-l0,top:ln[0].top,bottom:ln[0].bottom,height:ln[0].height}; if(!rb.height) return;   // 那一行被指的整段（標記會把它切成好幾塊）
   const NS='http://www.w3.org/2000/svg', sv=document.createElementNS(NS,'svg'); sv.setAttribute('class','grarrow'); sv.setAttribute('aria-hidden','true');
   const x1=ra.left+ra.width/2, y1=ra.top+1, x2=rb.left+Math.min(rb.width,200)/2, y2=rb.top+1, h=Math.abs(ra.top-rb.top)<6?26:Math.min(70,30+Math.abs(ra.top-rb.top)/4);
   sv.innerHTML=`<defs><marker id="grah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#534AB7"/></marker></defs>`
     +rbs.map(r=>`<rect x="${r.left-2}" y="${r.top}" width="${r.width+4}" height="${r.height}" rx="3" fill="#7F77DD" fill-opacity=".18"/>`).join('')
-    +`<path d="M${x1} ${y1} C ${x1} ${Math.min(y1,y2)-h}, ${x2} ${Math.min(y1,y2)-h}, ${x2} ${y2}" fill="none" stroke="#534AB7" stroke-width="1.6" marker-end="url(#grah)"/>`;
+    +`<path d="${Math.abs(ra.top-rb.top)<6?`M${x1} ${y1} C ${x1} ${Math.min(y1,y2)-h}, ${x2} ${Math.min(y1,y2)-h}, ${x2} ${y2}`:grArc(ra,rb)}" fill="none" stroke="#534AB7" stroke-width="1.6" marker-end="url(#grah)"/>`;
   document.body.appendChild(sv); GRHV=sv; $('sheet').classList.add('ghov'); $('sheet').querySelectorAll(`.gl[data-gp="${id}"]`).forEach(e=>e.classList.add('ghot')); }
 $('sheet').addEventListener('mouseover',e=>{ if(!GR) return; const t=e.target.closest('[data-gp]'); if(t) grHover(t.dataset.gp); });
 $('sheet').addEventListener('mouseout',e=>{ if(!GRHV) return; const t=e.target.closest('[data-gp]'); if(t&&!(e.relatedTarget&&t.contains(e.relatedTarget))) grUnhover(); });

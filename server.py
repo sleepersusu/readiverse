@@ -642,7 +642,7 @@ def paraphrase(text, focus='', kind=''):
                     '"sent": 1-2 natural rewrites of the WHOLE sentence using a different structure (e.g. clause → phrase, passive → active), each {"en", "zh" (what changed, very short Traditional Chinese)}\n'
                     '"full": if the focus part is a reduced / elliptical structure (participle phrase = reduced relative or adverbial clause, appositive, infinitive phrase, omitted that / which / who + be, omitted subject, etc.), '
                     'the COMPLETE original sentence (the whole sentence, nothing cut, no "…") with every omitted word restored and the verb form changed back '
-                    '(e.g. "a series exploring X" → "a series **which explores** X"); wrap the restored or changed words in **double asterisks**. Otherwise ""\n'
+                    '(e.g. "a series exploring X" → "a series **which explores** X"); wrap the restored or changed words in **double asterisks**. Otherwise "" — if NOTHING is omitted or changed (a full clause like "who have made it clear that…", a normal subject + verb), "full" MUST be "" ; never just repeat the sentence\n'
                     '"fullzh": if "full" is given, one short Traditional Chinese line saying what was omitted / changed (例：省略了 which，explores 改成 exploring), else ""\n'
                     'Reply with ONLY JSON: {"alts": [...], "sent": [...], "full": "", "fullzh": ""}'
                     % (text, ('Focus on: "%s"%s.\n' % (focus, (' (%s)' % kind) if kind else '')) if focus else '',

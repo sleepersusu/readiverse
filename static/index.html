@@ -660,14 +660,12 @@ table.list .rprog{width:100%;min-width:110px}
 .side.over{overflow-y:auto}
 .sfolio{text-align:center;font-family:var(--f-read);font-size:12px;color:var(--pmuted);margin-top:6px}
 mark.hl.c0{background:none;padding:0}
-/* 有筆記的地方：螢光筆顏色、單字底線照舊，外面加一圈虛線框，右上角一支小鉛筆。
-   一段螢光筆會被底線、引用號碼切成好幾個 <mark>：只有第一塊畫左邊框、最後一塊畫右邊框，接起來才是一個框。
-   左右邊框用負 margin 抵掉寬度：加框不能讓整段重新斷行 */
-mark.noted{--nb:color-mix(in srgb,var(--pink,var(--ink)) 50%,transparent);border-top:1.5px dashed var(--nb);border-bottom:1.5px dashed var(--nb);-webkit-box-decoration-break:slice;box-decoration-break:slice}
-mark.noted.ns{border-left:1.5px dashed var(--nb);margin-left:-1.5px}
-mark.noted.ne{border-right:1.5px dashed var(--nb);margin-right:-1.5px;position:relative}
-mark.noted.ne::after{content:"";position:absolute;right:-.52em;top:-.6em;width:.7em;height:.7em;border-radius:50%;background:var(--paper,var(--bg));box-shadow:0 0 0 1px var(--nb);pointer-events:none}
-mark.noted.ne::before{content:"";position:absolute;z-index:1;right:-.39em;top:-.47em;width:.44em;height:.44em;background:var(--pink,var(--ink));pointer-events:none;
+mark.noted{--nb:color-mix(in srgb,var(--pink,var(--ink)) 55%,transparent)}
+/* 有筆記：不畫框，只在最後一個字的右上角放一個小鉛筆，點鉛筆（或那段字）打開筆記 */
+.npen{position:relative;display:inline-block;width:0;height:1em;vertical-align:text-top;font-style:normal}
+.npen::after{content:"";position:absolute;left:-.12em;top:-.42em;width:.78em;height:.78em;border-radius:50%;background:var(--paper,var(--bg));box-shadow:0 0 0 1px var(--nb);cursor:pointer}
+.npen:hover::after,mark.noted:hover .npen::after{box-shadow:0 0 0 1.5px var(--pink,var(--ink))}
+.npen::before{content:"";position:absolute;z-index:1;left:.01em;top:-.29em;width:.5em;height:.5em;background:var(--pink,var(--ink));pointer-events:none;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.5 3.5l4 4L8 20l-5 1 1-5z'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.5 3.5l4 4L8 20l-5 1 1-5z'/%3E%3C/svg%3E") center/contain no-repeat}
 .notebox{position:fixed;z-index:60;width:min(370px,calc(100vw - 16px));display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:10px 12px 12px}
@@ -705,6 +703,7 @@ mark.noted.ne::before{content:"";position:absolute;z-index:1;right:-.39em;top:-.
 .fm{display:grid;grid-template-columns:minmax(90px,max-content) 58px 1fr;gap:4px 12px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
 .fm:last-child{border-bottom:0}
 .fm .fw{font-family:var(--f-read);font-size:16px;font-weight:600}
+.wcard:not(.wpage) .fm{grid-template-columns:minmax(70px,max-content) 40px 1fr;gap:2px 8px;padding:4px 0}.wcard:not(.wpage) .fm .fw{font-size:14.5px}.wcard:not(.wpage) .fm .fz{font-size:13.5px}
 .fm.me .fw{color:var(--vw)}
 .fm .fp{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-style:italic}
 .fm .fz{font-family:var(--f-zh);font-size:14.5px;line-height:1.5}.fm .fz small{display:block;color:var(--muted);font-size:12.5px}
@@ -714,6 +713,10 @@ mark.noted.ne::before{content:"";position:absolute;z-index:1;right:-.39em;top:-.
 .rel{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;border:1px solid var(--line);border-left:3px solid var(--vw);border-radius:8px;padding:5px 10px;background:var(--surface);cursor:pointer;max-width:100%;font:inherit;color:inherit}
 .rel.lp{border-left-color:var(--ph)}.rel:hover{background:var(--soft)}
 .rel b{font-family:var(--f-read);font-size:14.5px}.rel span{font-size:12px;color:var(--muted)}
+.grcard .grfull{flex-direction:column;gap:2px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#7F77DD 9%,transparent);margin:2px 0 6px}.grcard .grr.grfull>b{width:auto;font-size:12px}.grcard .grr.grfull span b{width:auto;flex:initial}.grcard .grfull span[lang] b{color:#534AB7;font-weight:700}
+:root[data-theme="dark"] .grcard .grfull span[lang] b{color:#a99cff}
+.grcard .grfull span[lang]{font-family:var(--f-read);font-size:14.5px;line-height:1.55}.grcard .grfull small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.grpara{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
 /* 測驗統計儀表板（三種顏色用 dataviz 驗證過：亮色、暗色都過色盲檢查） */
 :root{--dsg:#e0662e;--dsv:#0e8f7e;--dsp:#6b5bd6}
 :root[data-theme="dark"]{--dsg:#e9733a;--dsv:#2fae9a;--dsp:#8a7bee}
@@ -800,9 +803,11 @@ mark.noted.ne::before{content:"";position:absolute;z-index:1;right:-.39em;top:-.
 .grarrow{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:30;overflow:visible}
 .grstat{margin-left:10px;font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
 .grcard{font-size:14px;line-height:1.65}
-.grcard .grh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.grcard .grow{flex:1}
-.grcard .grq{font-family:var(--f-read);font-weight:600;font-size:15px}
-.grcard .grk{font-size:11.5px;padding:1px 7px;border-radius:5px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--muted);white-space:nowrap}
+.grcard .grh{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}.grcard .grow{flex:1 1 0;min-width:0}
+.grcard .grt{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.grcard .grh>.ib{flex:none;width:26px;height:26px;min-width:26px;padding:0;display:inline-grid;place-items:center}   /* 窄螢幕：? 和 ✕ 不能被擠扁，固定在右上角 */
+.grcard .grq{font-family:var(--f-read);font-weight:600;font-size:15px;min-width:0;overflow-wrap:anywhere;line-height:1.35;padding-top:2px}
+.grcard .grk{font-size:11.5px;padding:1px 7px;border-radius:5px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--muted);white-space:normal;flex:none;max-width:100%}
 .grcard .grask{font-weight:700;color:#534AB7;border:1px solid #AFA9EC!important;border-radius:50%!important;width:26px!important;height:26px!important;background:color-mix(in srgb,#7F77DD 12%,transparent)}
 .grcard .grr{display:flex;gap:10px;margin-top:4px}.grcard .grr b{flex:none;width:44px;color:var(--muted);font-weight:500}
 .grcard .grai{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.grcard .grai .aska{margin-bottom:8px}.grcard .grai .askq{font-size:13px;color:var(--muted);margin:6px 0 4px}
@@ -1354,12 +1359,16 @@ addEventListener('drop',e=>{ if(!e.dataTransfer.files.length) return; e.preventD
    ===================================================================== */
 let BOOK=null, PG=0, ST=null, PDF=null, MODE=LS.get('mode','text'), ZH=LS.get('zh',false), saveT=null, pgT=null;
 const TR={}, TR_ERR={};   // 翻譯中的頁、翻譯失敗的原因
-function stNorm(s){ s=s||{}; s.marks=s.marks||{}; s.notes=s.notes||{}; s.pageNotes=s.pageNotes||{}; s.paraNotes=s.paraNotes||{}; s.zh=s.zh||{}; s.zhm=s.zhm||{}; return s; }
+// 文法模式有自己的螢光筆、筆記（ST.gmarks / ST.gnotes），跟一般模式分開：進文法模式時對調，存檔時一定照原本的位置存
+let GSW=false;
+function grSwap(on){ if(!ST||on===GSW) return; const m=ST.marks, n=ST.notes; ST.marks=ST.gmarks||{}; ST.notes=ST.gnotes||{}; ST.gmarks=m; ST.gnotes=n; GSW=on; }
+function stCanon(){ return GSW?Object.assign({},ST,{marks:ST.gmarks,notes:ST.gnotes,gmarks:ST.marks,gnotes:ST.notes}):ST; }
+function stNorm(s){ s=s||{}; s.marks=s.marks||{}; s.notes=s.notes||{}; s.gmarks=s.gmarks||{}; s.gnotes=s.gnotes||{}; s.pageNotes=s.pageNotes||{}; s.paraNotes=s.paraNotes||{}; s.zh=s.zh||{}; s.zhm=s.zhm||{}; return s; }
 const newId=()=>'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 async function openBook(id){
   { const b=LIB.books.find(x=>x.id===id); if(IMPORTING[id]||(b&&impLive(b))) return toast('這本書還在匯入（抽出每一頁的文字），好了就可以開始讀',3500); if(b&&impDead(b)) return toast('這本書匯入到一半被中斷了：到「詳細資料」刪除後重新匯入',5000); }
   try{ BOOK=await api.get(`/api/books/${id}`); }catch(e){ return toast('打不開：'+esc(e.message)); }
-  ST=stNorm(BOOK.state); BOOK.pages=BOOK.pages||[]; PDF=null; detectPaper();
+  GSW=false; ST=stNorm(BOOK.state); BOOK.pages=BOOK.pages||[]; PDF=null; detectPaper();
   const n=nPages(); PG=Math.min(BOOK.meta.lastPage||0,Math.max(0,n-1));
   $('vLib').hidden=true; $('vRead').hidden=false; $('libTools').hidden=true; $('nav').hidden=true; $('rTitle').textContent=BOOK.meta.title; $('rTitle').title=BOOK.meta.title;
   $('pgN').textContent=n; $('pgIn').max=n; $('tocBtn').hidden=true; $('toc').hidden=true; $('allPane').hidden=true;
@@ -1414,7 +1423,7 @@ async function buildToc(ol){
 $('tocBtn').onclick=e=>{ e.stopPropagation(); $('toc').hidden=!$('toc').hidden; };
 $('toc').onclick=e=>{ const b=e.target.closest('[data-go]'); if(b){ $('toc').hidden=true; showPage(+b.dataset.go); } };
 document.addEventListener('click',e=>{ if(!e.target.closest('#toc,#tocBtn')) $('toc').hidden=true; });
-function closeBook(){ flushSave(); clearTimeout(rdPollT); BOOK=null; ST=null; if(PDF){ PDF.destroy(); PDF=null; } hidePop(); $('allPane').hidden=true; $('vRead').hidden=true; $('vLib').hidden=false; $('libTools').hidden=false; $('nav').hidden=false; history.replaceState(null,'',location.pathname); loadLib(); }
+function closeBook(){ flushSave(); clearTimeout(rdPollT); BOOK=null; ST=null; GSW=false; if(PDF){ PDF.destroy(); PDF=null; } hidePop(); $('allPane').hidden=true; $('vRead').hidden=true; $('vLib').hidden=false; $('libTools').hidden=false; $('nav').hidden=false; history.replaceState(null,'',location.pathname); loadLib(); }
 $('back').onclick=closeBook; $('home').onclick=()=>{ if(BOOK) closeBook(); setFilter('home'); };
 function nPages(){ return Math.max(BOOK.pages.length,BOOK.meta.pages||0); }
 function showPage(p,dir){
@@ -1484,8 +1493,9 @@ const mkey=(p,i)=>p+':'+i;
 function paras(p){ return BOOK.pages[p]||[]; }
 function cardsOfPage(p){      // 這一頁的螢光筆（同一則筆記跨好幾段的合成一張），放在第一段旁邊
   const by=new Map(), P=BOOK.pages[p]||[];
-  P.forEach((t,i)=>typeof t==='string'&&(ST.marks[mkey(p,i)]||[]).forEach(r=>{ const key=r[3]||(i+':'+r[0]); let o=by.get(key); if(!o){ o={key,nid:r[3],c:r[2],i,s:r[0],q:[],page:p}; by.set(key,o); } o.q.push(t.slice(r[0],r[1]).trim()); }));
-  const L=[...by.values()].map(o=>({...o,quote:o.q.join(' … ')}));
+  P.forEach((t,i)=>typeof t==='string'&&(ST.marks[mkey(p,i)]||[]).forEach(r=>{ const key=r[3]||(i+':'+r[0]); let o=by.get(key); if(!o){ o={key,nid:r[3],c:r[2],i,s:r[0],q:[],page:p}; by.set(key,o); } if(!o.c&&r[2]) o.c=r[2];
+    if(o.li===i&&o.le===r[0]) o.q[o.q.length-1]+=t.slice(r[0],r[1]); else o.q.push(t.slice(r[0],r[1])); o.li=i; o.le=r[1]; }));
+  const L=[...by.values()].map(o=>({...o,quote:o.q.map(x=>x.trim()).join(' … ')}));
   const used=new Set(L.map(o=>o.nid).filter(Boolean));     // 螢光筆清掉了但筆記還在
   Object.entries(ST.notes).forEach(([id,n])=>{ if(n.page===p&&!used.has(id)) L.push({key:id,nid:id,c:0,i:Math.max(0,n.i|0),s:0,quote:n.quote||'',page:p,orphan:true}); });
   return L; }
@@ -1578,18 +1588,21 @@ function grCard(el){ const g=grOf(el.dataset.g); if(!g) return; hideCard(); grUn
   const name=g.k==='CL'||g.k==='PH'?(g.t||GKN[g.k]):g.k==='TONE'?'語氣・'+(g.t||'強烈'):GKN[g.k]||g.k;
   const md=x=>esc(x).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
   const row=(k,v)=>v?`<div class="grr"><b>${k}</b><span>${esc(v)}</span></div>`:'';
-  const paint=()=>{ d.innerHTML=`<div class="grh"><span class="grq" lang="en">${esc(g.q.length>60?g.q.slice(0,58)+'…':g.q)}</span><span class="grk">${esc(name)}</span>
-      <span class="grow"></span><button type="button" class="ib ghost grask" data-gq title="還是不懂：請 AI 再解釋一次" aria-label="還是不懂，問 AI">?</button><button type="button" class="ib ghost" data-gx aria-label="關閉"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  const PK=['CL','PH','TONE','V','PP','ING','ADV','ADJ','TURN','CAUSE'].includes(g.k); let PA=null, PB=PK, PE='';
+  const loadPara=()=>{ PB=true; PE=''; if(d.isConnected) paint(); api.post('/api/paraphrase',{text:sentenceAt(t,g.s),focus:g.q,kind:name}).then(j=>{ PA=j; }).catch(e=>{ PE=e.message; }).finally(()=>{ PB=false; if(d.isConnected) paint(); }); };
+  const paint=()=>{ d.innerHTML=`<div class="grh"><span class="grt"><span class="grq" lang="en">${esc(g.q.length>60?g.q.slice(0,58)+'…':g.q)}</span><span class="grk">${esc(name)}</span></span><button type="button" class="ib ghost grask" data-gq title="還是不懂：請 AI 再解釋一次" aria-label="還是不懂，問 AI">?</button><button type="button" class="ib ghost" data-gx aria-label="關閉"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    ${PA&&PA.full?`<div class="grr grfull"><b>原本的句子</b><span><span lang="en">${md(PA.full)}</span>${PA.fullzh?`<small>${esc(PA.fullzh)}</small>`:''}</span></div>`:PB&&['CL','PH','PP','ING'].includes(g.k)?'<div class="grr grfull"><b>原本的句子</b><span class="note"><span class="spin"></span>還原省略的字…</span></div>':''}
     ${g.to?row('指的是',g.to):''}${row('通常',g.a)}${row('這裡',g.b)}${row('為什麼',g.w)}${!g.a&&!g.b&&!g.w?'<div class="note">這個標記沒有解釋：按 ? 請 AI 說明</div>':''}
+    ${PK?`<div class="grpara">${paraHtml(PA,PB,PE)}</div>`:''}
     ${H.length?`<div class="grai">${H.map((h,n)=>`${n?`<div class="askq">${esc(h.q)}</div>`:''}<div class="aska">${h.a==null?'<span class="note"><span class="spin"></span>AI 解釋中…</span>':h.err?`<span class="err">${esc(h.err)}</span>`:md(h.a)}</div>`).join('')}
       <div class="grmore"><input type="text" maxlength="500" placeholder="還有哪裡不懂？" aria-label="繼續問"><button type="button" class="small" data-gsend>問</button></div></div>`:''}`; };
   const ask=q=>{ if(H.some(h=>h.a==null)) return; const hist=H.filter(h=>h.a).map(h=>({q:h.q,a:h.a})), h={q}; H.push(h); paint();
     api.post('/api/ask',{sel:grSent(t,g),ctx:t,title:BOOK.meta.title,q,history:hist}).then(j=>{ h.a=j.a||''; }).catch(e=>{ h.a=''; h.err=e.message; }).finally(()=>{ if(d.isConnected){ paint(); const i=d.querySelector('.grmore input'); if(i) i.focus(); } }); };
-  const first=()=>`我看不懂這裡的文法：句子裡用【】框起來的「${g.q}」被標成「${name}」。卡片寫的是──通常：${g.a||''}；這裡：${g.b||''}；為什麼：${g.w||''}。請用更簡單的方式再解釋一次：把句子拆開或把省略的字補回來，一步一步說明，最後教我以後怎麼自己判斷。`;
-  d.addEventListener('click',e=>{ if(e.target.closest('[data-gx]')) return hideCard(); if(e.target.closest('[data-gq]')){ if(!H.length) ask(first()); return; }
+  const first=()=>`我看不懂這裡的文法：句子裡用【】框起來的「${g.q}」被標成「${name}」。卡片寫的是──通常：${g.a||''}；這裡：${g.b||''}；為什麼：${g.w||''}。請用更簡單的方式再解釋一次。如果這裡有省略（分詞片語、省略 which／who／that＋be、同位語、省略主詞……），第一步先寫出「原本的句子」：把整句完整寫出來、不要用…截斷，補回來或改回來的字用 **粗體**，並說明省略了什麼、動詞怎麼變。接著一步一步說明，最後教我以後怎麼自己判斷。`;
+  d.addEventListener('click',e=>{ if(e.target.closest('[data-gx]')) return hideCard(); if(e.target.closest('[data-parare]')) return loadPara(); if(e.target.closest('[data-gq]')){ if(!H.length) ask(first()); return; }
     if(e.target.closest('[data-gsend]')){ const i=d.querySelector('.grmore input'); if(i&&i.value.trim()) ask(i.value.trim()); } });
   d.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches('.grmore input')&&e.target.value.trim()&&!e.isComposing){ e.preventDefault(); ask(e.target.value.trim()); } if(e.key==='Escape') hideCard(); });
-  paint(); placeCard(d,el.getBoundingClientRect()); }
+  paint(); placeCard(d,el.getBoundingClientRect()); if(PK) loadPara(); }
 // 滑到代名詞、關代上：畫一條弧線箭頭指到它代表的字，其他標籤先變淡
 let GRHV=null;
 function grUnhover(){ if(GRHV){ GRHV.remove(); GRHV=null; } const sh=$('sheet'); if(sh){ sh.classList.remove('ghov'); sh.querySelectorAll('.ghot').forEach(e=>e.classList.remove('ghot')); } }
@@ -1792,7 +1805,7 @@ function renderPara(t,M,rin,G){
     if(rin&&b<=rin) x=`<span class="rin${b===rin?' rlast':''}${/[a-z]/.test(t.slice(0,rin))?'':' caps'}${b===rin&&/[:.]/.test(t[rin]||'')?' punct':''}">${x}</span>`; const u=U.find(u=>u[0]<=a&&u[1]>=b), r=H.find(r=>r[0]<=a&&r[1]>=b);
     if(u){ const tg=u[2]==='ph'&&PHRM[u[3]]?PIT(PHRM[u[3]].x):''; x=`<span class="${u[2]}${tg?' pi':''}${u[2]==='vw'&&/\s/.test(t.slice(u[0],u[1]))?' mw':''}${u[1]===b?' last':''}" data-${u[2]}="${u[3]}"${tg?` data-tg="${tg}"`:''}>${x}</span>`; }
     if(G) x=grWrap(G,a,b,x);
-    if(r) x=`<mark class="hl c${r[2]}${r[3]&&ST.notes[r[3]]?' noted'+(a===r[0]?' ns':'')+(b===r[1]?' ne':''):''}" data-s="${r[0]}"${r[3]?` data-nid="${r[3]}"`:''}${r[3]&&ST.notes[r[3]]?` title="${esc(String(ST.notes[r[3]].text||'').slice(0,120))}"`:''}>${x}</mark>`;
+    if(r){ const ne=r[3]&&ST.notes[r[3]]&&b===r[1]&&!H.some(o=>o!==r&&o[3]===r[3]&&o[0]===r[1]); x=`<mark class="hl c${r[2]}${r[3]&&ST.notes[r[3]]?' noted'+(a===r[0]&&!H.some(o=>o!==r&&o[3]===r[3]&&o[1]===r[0])?' ns':'')+(b===r[1]&&!H.some(o=>o!==r&&o[3]===r[3]&&o[0]===r[1])?' ne':''):''}" data-s="${r[0]}"${r[3]?` data-nid="${r[3]}"`:''}${r[3]&&ST.notes[r[3]]?` title="${esc(String(ST.notes[r[3]].text||'').slice(0,120))}"`:''}>${x}${ne?'<i class="npen" title="我的筆記"></i>':''}</mark>`; }
     h+=x; }
   if(G) h+=grClose(G,t.length);
   return h; }
@@ -1808,7 +1821,7 @@ function zhMarked(p,i,z){ const k=mkey(p,i), M=ST.marks[k]||[], A=ST.zhm[k]||{},
     for(let j=z.indexOf(q);j>=0;j=z.indexOf(q,j+1)){ const dd=Math.abs(j-want); if(dd<bd){ bd=dd; best=j; } }
     if(best>=0) R.push([best,best+q.length,r[2],r[3]]); });
   R.sort((a,b)=>a[0]-b[0]); let h='', at=0;
-  R.forEach(r=>{ if(r[0]<at) return; h+=esc(z.slice(at,r[0]))+`<mark class="zhl c${r[2]}${r[3]&&ST.notes[r[3]]?' noted ns ne':''}"${r[3]?` data-nid="${r[3]}"`:''}>${esc(z.slice(r[0],r[1]))}</mark>`; at=r[1]; });
+  R.forEach(r=>{ if(r[0]<at) return; h+=esc(z.slice(at,r[0]))+`<mark class="zhl c${r[2]}${r[3]&&ST.notes[r[3]]?' noted ns ne':''}"${r[3]?` data-nid="${r[3]}"`:''}>${esc(z.slice(r[0],r[1]))}${r[3]&&ST.notes[r[3]]?'<i class="npen" title="我的筆記"></i>':''}</mark>`; at=r[1]; });
   return h+esc(z.slice(at)); }
 // 這一頁有螢光筆、也有中文，但還不知道中文是哪幾個字的：一次問 AI（Haiku）。沒開中文對照就先不問，之後開了、翻好了再補
 const ALN={}, ALN_T={};
@@ -1939,6 +1952,7 @@ function pageRows(){      // 這一頁（PG）的段落、圖表
     : `<div class="r2 rc" data-i="0"><div class="L"><div class="notext">這本 PDF 是掃描圖片，抽不出文字。<br><button type="button" class="small" style="margin-top:10px" data-mode-go="pdf">看原始頁面</button></div></div></div>`;
   return P.map((t,i)=>!isTxt(t)?`<div class="r2 rc" data-fi="${i}"><div class="L">${figHtml(t,i)}</div></div>`:`<div class="r2 rc${merged[i]?' merged':''}" data-i="${i}"><div class="L"><div class="para${lead[i]?' haslead':''}${/^• /.test(t)?' li':''}${DIV?(isLabel(t)?' dvl':i===P.findIndex(x=>isTxt(x)&&!isLabel(x))?' dvt':' dvs'):''}${DIV&&i===0?' dv1':''}${!DIV&&isLabel(t)?' lbl':''}${kind[i].includes('hd')?' hd':''}${kind[i].includes('tl')?' tl':''}${kind[i].includes('meta')?' meta':''}${kind[i].includes('hd')&&(!isHead(t)||PAP)?' sub':''}${kind[i].includes('cap')?' cap':''}${kind[i].includes('sec')?' sec':''}${kind[i].includes('major')?' major':''}${kind[i].includes('ptitle')?' ptitle':''}${abs[i]?' abs':''}${rin[i]?' hasrin':''}${isRef(i)?' refs':''}" id="en${PG}_${i}">${lead[i]?`<span class="flab">${esc(lead[i].en)}</span>`:''}<div class="ptx${kind[i].includes('noind')||abs[i]||rin[i]?' noind':''}${grMarks(PG,i)?' gm':''}${/[^\s]{26,}/.test(t)?' rag':''}" lang="en" data-k="${i}">${kind[i].includes('cap')&&!grMarks(PG,i)?shown(t,i).replace(/^((?:<[^>]+>)*)([A-Za-z])/,'$1<span class="dcap">$2</span>'):shown(t,i)}</div>${zhHtml(i,lead[i]&&lead[i].zh)}</div></div></div>`).join(''); }
 function renderPage(){
+  grSwap(!!(GR&&MODE==='text'));      // 文法模式：換成文法模式自己的螢光筆、筆記
   const sh=$('sheet'), n=nPages(); TWO=twoOK(); PG=nearVis(PG,1);
   const V=visPages(), pos=Math.max(0,V.indexOf(PG)), bp=TWO?pos-(pos%2):pos; BASE=V[bp]; PG=BASE;
   const sides=[BASE].concat(TWO&&V[bp+1]!=null?[V[bp+1]]:[]);
@@ -2112,7 +2126,12 @@ function selSegs(range){
 function cut(list,s,e){ const out=[]; for(const r of list){ if(r[1]<=s||r[0]>=e){ out.push(r); continue; } if(r[0]<s) out.push([r[0],s,r[2],r[3]]); if(r[1]>e) out.push([e,r[1],r[2],r[3]]); } return out; }
 function trimWs(i,s,e){ const t=paras(PG)[i]; while(s<e&&/\s/.test(t[s])) s++; while(e>s&&/\s/.test(t[e-1])) e--; return [s,e]; }
 function applyMark(segs,color,nid){
-  segs.forEach(([i,s,e])=>{ [s,e]=trimWs(i,s,e); if(e<=s) return; const k=mkey(PG,i); const L=cut(ST.marks[k]||[],s,e); if(color||nid) L.push([s,e,color||0,nid||'']); L.sort((a,b)=>a[0]-b[0]); if(L.length) ST.marks[k]=L; else delete ST.marks[k]; });
+  segs.forEach(([i,s,e])=>{ [s,e]=trimWs(i,s,e); if(e<=s) return; const k=mkey(PG,i), old=ST.marks[k]||[]; const L=cut(old,s,e);
+    if(nid&&!color){        // 加筆記：原本的螢光筆顏色照留，只是把這一段都掛上這則筆記
+      let pos=s; old.filter(r=>r[1]>s&&r[0]<e).sort((a,b)=>a[0]-b[0]).forEach(r=>{ const a=Math.max(r[0],s), b=Math.min(r[1],e); if(a>pos) L.push([pos,a,0,nid]); L.push([a,b,r[2],nid]); pos=b; });
+      if(pos<e) L.push([pos,e,0,nid]); }
+    else if(color||nid) L.push([s,e,color||0,nid||'']);
+    L.sort((a,b)=>a[0]-b[0]); if(L.length) ST.marks[k]=L; else delete ST.marks[k]; });
   gcNotes(); save(); renderPage(); if(!$('allPane').hidden) renderAll(); if(ZH&&ST.zh[PG]) alignLater(PG); }
 function gcNotes(){ const used=new Set(); Object.values(ST.marks).forEach(L=>L.forEach(r=>r[3]&&used.add(r[3])));
   for(const [id,n] of Object.entries(ST.notes)) if(!used.has(id)&&!String(n.text||'').trim()) delete ST.notes[id]; }
@@ -2123,7 +2142,7 @@ function quoteOf(segs){ return segs.map(([i,s,e])=>paras(PG)[i].slice(s,e).trim(
 function segsOfMark(i,s){ const r=(ST.marks[mkey(PG,i)]||[]).find(x=>x[0]===s); if(!r) return null;
   if(!r[3]) return {segs:[[i,r[0],r[1]]],r};
   const segs=[]; paras(PG).forEach((_,j)=>(ST.marks[mkey(PG,j)]||[]).forEach(x=>{ if(x[3]===r[3]) segs.push([j,x[0],x[1]]); })); return {segs,r}; }
-function addNoteFor(segs,color,existing){ const nid=newId(); ST.notes[nid]={text:'',quote:quoteOf(segs),page:PG,i:segs[0][0],t:Date.now()}; applyMark(segs,existing?existing[2]:(color||1),nid); focusNote(nid); }
+function addNoteFor(segs,color,existing){ const nid=newId(); ST.notes[nid]={text:'',quote:quoteOf(segs),page:PG,i:segs[0][0],t:Date.now()}; applyMark(segs,existing?0:(color||1),nid); focusNote(nid); }
 /* ---------- 筆記（跟雅思練習室一樣）：選取文字 →「筆記」→ 小框框裡寫；有筆記的地方畫虛線，點一下就打開 ---------- */
 let NOTEEL=null;
 function noteClose(){ if(NOTEEL){ NOTEEL.remove(); NOTEEL=null; document.removeEventListener('mousedown',noteOut,true); } }
@@ -2145,8 +2164,8 @@ function noteBox(rect,text,quote,onSave,onDel,onAsk){ hidePop(); noteClose(); co
     else if(k==='ask'){ const v=ta.value, rc=d.getBoundingClientRect(); noteClose(); onAsk(v,rc); } }); }
 // 新的筆記：選到的字畫虛線（原本有螢光筆就保留顏色）
 function newNote(segs,existing,rect){ const pg=PG, quote=quoteOf(segs);
-  noteBox(rect,'',quote,v=>withPg(pg,()=>{ const nid=newId(); ST.notes[nid]={text:v,quote,page:pg,i:segs[0][0],t:Date.now()}; applyMark(segs,existing?existing[2]:0,nid); toast('筆記已儲存'); }),
-    null,(cur,rc)=>withPg(pg,()=>askBox(rc,quote,askCtx(segs.map(s=>s[0])),txt=>{ const nid=newId(); ST.notes[nid]={text:(cur.trim()?cur.trim()+'\n\n':'')+txt,quote,page:pg,i:segs[0][0],t:Date.now()}; applyMark(segs,existing?existing[2]:0,nid); toast('問答已存成筆記'); }))); }
+  noteBox(rect,'',quote,v=>withPg(pg,()=>{ const nid=newId(); ST.notes[nid]={text:v,quote,page:pg,i:segs[0][0],t:Date.now()}; applyMark(segs,0,nid); toast('筆記已儲存'); }),
+    null,(cur,rc)=>withPg(pg,()=>askBox(rc,quote,askCtx(segs.map(s=>s[0])),txt=>{ const nid=newId(); ST.notes[nid]={text:(cur.trim()?cur.trim()+'\n\n':'')+txt,quote,page:pg,i:segs[0][0],t:Date.now()}; applyMark(segs,0,nid); toast('問答已存成筆記'); }))); }
 // 打開已經有的筆記：可以改、刪、繼續問 AI
 function openNote(nid,rect){ const n=ST.notes[nid]; if(!n) return; const pg=n.page;
   if(!rect){ const m=document.querySelector(`#sheet mark[data-nid="${nid}"]`); rect=m?m.getBoundingClientRect():{left:innerWidth/2-180,bottom:innerHeight/3}; }
@@ -2202,7 +2221,7 @@ function askBox(rect,sel,ctx,onSave,init){ hidePop(); askClose(); const d=docume
 // 問答存成筆記：選到的字畫上螢光筆、筆記放問答（右邊那一段旁邊看得到；全部筆記裡也有）
 function saveAskNote(segs,existing,txt){
   if(existing&&existing[3]&&ST.notes[existing[3]]){ const n=ST.notes[existing[3]]; n.text=(String(n.text||'').trim()?n.text.trim()+'\n\n':'')+txt; n.t=Date.now(); save(); renderPage(); toast('問答已存到筆記'); return; }
-  const nid=newId(); ST.notes[nid]={text:txt,quote:quoteOf(segs),page:PG,i:segs[0][0],t:Date.now()}; applyMark(segs,existing?existing[2]:0,nid); toast('問答已存成筆記'); }
+  const nid=newId(); ST.notes[nid]={text:txt,quote:quoteOf(segs),page:PG,i:segs[0][0],t:Date.now()}; applyMark(segs,0,nid); toast('問答已存成筆記'); }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-askmore]'); if(!b) return; const nid=b.dataset.askmore, n=ST.notes[nid]; if(!n) return;
   const Q=qaOf(n.text), i=n.i|0;
   askBox(b.getBoundingClientRect(),n.quote||'',askCtx([i]),txt=>{ n.text=(Q.pre?Q.pre+'\n\n':'')+txt; n.t=Date.now(); save(); renderPage(); focusNote(nid); toast('問答已更新'); },Q.qa); });
@@ -2312,7 +2331,7 @@ $('sheet').addEventListener('mouseleave',()=>document.querySelectorAll('#sheet .
 
 /* ---------- 存檔 ---------- */
 function save(){ clearTimeout(saveT); saveT=setTimeout(flushSave,500); }
-function flushSave(){ if(!saveT||!BOOK) return; clearTimeout(saveT); saveT=null; const id=BOOK.meta.id, body=JSON.stringify(ST);
+function flushSave(){ if(!saveT||!BOOK) return; clearTimeout(saveT); saveT=null; const id=BOOK.meta.id, body=JSON.stringify(stCanon());
   fetch(`/api/books/${id}/state`,{method:'PUT',headers:{'Content-Type':'application/json'},body,keepalive:body.length<60000}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{ if(BOOK&&BOOK.meta.id===id){ BOOK.meta.notes=j.notes; BOOK.meta.marks=j.marks; } }).catch(()=>toast('存檔失敗：伺服器有開著嗎？',5000)); }
 addEventListener('beforeunload',flushSave);
 addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushSave(); });
@@ -2478,8 +2497,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&WCARD){ hideCard()
 document.addEventListener('keydown',e=>{ if(!VOPEN||!VPAGE||!document.contains(VPAGE)||BOOK||$('dlg').open||(e.target.closest&&e.target.closest('input,textarea,select'))) return;
   const b=e.key==='Escape'?VPAGE.querySelector('[data-vback]'):e.key==='ArrowLeft'?VPAGE.querySelector('[data-vgo]'):e.key==='ArrowRight'?VPAGE.querySelectorAll('[data-vgo]')[1]:null; if(b&&!b.disabled){ e.preventDefault(); b.click(); } });
 function ctxBold(ctx,w){ const k=String(w||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); return esc(ctx).replace(new RegExp('('+k+"[a-z]{0,3})",'i'),'<b>$1</b>'); }
-function meaningHtml(r){ if(!r) return '<div class="note"><span class="spin"></span>載入中…</div>'; const en=r.en||{};
-  let h=r.t?`<div class="zhm">${esc(r.t)}${r.src==='ai'?' <span class="note">（字典沒有這個字，AI 解釋）</span>':''}</div>${r.note?`<div class="note">${esc(r.note)}</div>`:''}`:'<div class="note">字典和 AI 都查不到這個字（Claude 沒登入的話，到設定登入後再試）。</div>';
+function meaningHtml(r,mid){ if(!r) return '<div class="note"><span class="spin"></span>載入中…</div>'+(mid||''); const en=r.en||{};
+  let h=r.t?`<div class="zhm">${esc(r.t)}${r.src==='ai'?' <span class="note">（字典沒有這個字，AI 解釋）</span>':''}</div>${r.note?`<div class="note">${esc(r.note)}</div>`:''}`:'<div class="note">字典和 AI 都查不到這個字（Claude 沒登入的話，到設定登入後再試）。</div>'; h+=mid||'';
   if(en.defs&&en.defs.length) h+=`<div><div class="lab">英英（Free Dictionary）</div><ol class="defs">${en.defs.slice(0,3).map(d=>`<li><em>${esc(d.pos)}</em>${esc(d.def)}${d.ex?` <span class="note">— ${esc(d.ex)}</span>`:''}</li>`).join('')}</ol></div>`;
   if(r.ex&&r.ex.length) h+=`<div><div class="lab">例句${r.exBy==='ai'?'（AI）':''}</div><div class="exs">${r.ex.map(([a,b])=>`<div>${esc(a)}${b?`<small>${esc(b)}</small>`:''}</div>`).join('')}</div></div>`;
   return h; }
@@ -2517,6 +2536,10 @@ function relOf(kind,it){ const W=[], P=[], seenW=new Set(), seenP=new Set();
 function relHtml(kind,it,bare){ const {W,P}=relOf(kind,it); if(!W.length&&!P.length) return '';
   const body=`<div class="rels">${W.map(v=>`<button type="button" class="rel lv" data-vlink="${esc(v.k)}"><b lang="en">${esc(v.w)}</b><span>${esc((v.m||'').split(/[；;]/)[0].slice(0,24))}</span></button>`).join('')}${P.map(x=>`<button type="button" class="rel lp" data-plink="${esc(x.id)}"><b lang="en">${esc(x.key||x.text)}</b><span>${esc((x.zh||'').slice(0,24))}</span></button>`).join('')}</div>`;
   return bare?body:`<div><div class="lab">串連：我收藏過的相關說法</div>${body}</div>`; }
+function paraHtml(P,busy,err){ if(busy) return '<div><div class="lab">換句話說</div><div class="note"><span class="spin"></span>AI 找常用的換句話說…</div></div>';
+  if(err) return `<div><div class="lab">換句話說</div><div class="note">${esc(err)} <button type="button" class="small" data-parare>再試</button></div></div>`;
+  if(!P) return ''; const A=P.alts||[], S=P.sent||P||[];
+  return (A.length?synHtml(A,'換句話說（常用說法）'):'')+(Array.isArray(S)&&S.length?`<div><div class="lab">整句也可以這樣說</div><div class="exs">${S.map(x=>`<div lang="en">${esc(x.en)}${x.zh?`<small>${esc(x.zh)}</small>`:''}</div>`).join('')}</div></div>`:''); }
 function synHtml(L,lab,busy){ if(busy) return `<div><div class="lab">${lab}</div><div class="note"><span class="spin"></span>AI 找常用的同義詞中…</div></div>`;
   if(L&&L.err) return `<div><div class="lab">${lab}</div><div class="note">${esc(L.err)} <button type="button" class="small" data-synre>再試</button></div></div>`;
   if(!L||!L.length) return '';
@@ -2529,15 +2552,21 @@ async function saveWord(w,ctx){
   if(k0&&VLIST&&!VLIST.some(v=>v.k===k0)){ VLIST.unshift({w:String(w).trim(),k:k0,tmp:1}); buildMarks(); }
   try{ const j=await api.post('/api/vocab/add',{w,ctx:ctx||'',title:BOOK?BOOK.meta.title:'',book:BOOK?BOOK.meta.id:'',page:BOOK?PG:null}); const m=((j.meaning||{}).t||'').slice(0,60), sy=(j.syn||[]).slice(0,4).map(x=>x.w);
   toast((j.dup?'已經在字典裡了 ◆ ':'已收進字典 ◆ ')+`<b>${esc(w)}</b>`+(m?'：'+esc(m):'')+(sy.length?`<br><span style="opacity:.8">同義詞：${sy.map(esc).join('、')}</span>`:''),sy.length?7000:4000); await loadMarks(); if(!$('vLib').hidden) renderLib(true); return j; }catch(e){ if(VLIST&&VLIST.some(v=>v.tmp)){ VLIST=VLIST.filter(v=>!v.tmp); buildMarks(); } toast('收藏失敗：'+esc(e.message)); } }
-async function savePhrase(text,ctx){ try{ const j=await api.post('/api/phrase/add',{text,ctx:ctx||'',title:BOOK?BOOK.meta.title:'',book:BOOK?BOOK.meta.id:'',page:BOOK?PG:null}); toast(j.dup?'這句已經收藏過了':'已收藏句子 ✦ AI 正在整理句型，好了會在文章裡畫底線'); await loadMarks(); if(!j.dup) phrWatch(j.id); }catch(e){ toast('收藏失敗：'+esc(e.message)); } }
-function phrWatch(id,n){ n=n||0; if(n>60) return; setTimeout(async()=>{ try{ const L=await api.get('/api/phrases'), x=L.find(y=>y.id===id||String(y.id).startsWith(id+'-'));
-  if(!x||x.status==='error') return loadMarks(); if(x.status==='done') return loadMarks(); }catch(e){} phrWatch(id,n+1); },n<5?2000:4000); }
+async function savePhrase(text,ctx){ let rc=null; try{ const sel=getSelection(); if(sel&&sel.rangeCount){ const r=sel.getRangeAt(0).getBoundingClientRect(); if(r.width) rc={left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; } }catch(e){}
+  try{ const j=await api.post('/api/phrase/add',{text,ctx:ctx||'',title:BOOK?BOOK.meta.title:'',book:BOOK?BOOK.meta.id:'',page:BOOK?PG:null}); toast(j.dup?'這句已經收藏過了':'已收藏句子 ✦ AI 正在整理句型和換句話說，好了會自動打開',5000); await loadMarks();
+    if(!j.dup) phrWatch(j.id,0,rc,BOOK&&BOOK.meta.id); else { const x=(PLIST||[]).find(y=>y.id===j.id); if(x&&x.status==='done') phCard(x,rc||{left:innerWidth/2-190,top:120,bottom:140,right:innerWidth/2}); } }catch(e){ toast('收藏失敗：'+esc(e.message)); } }
+// 收藏的句子整理好了：自動打開卡片，給中文、也可以說、整句換句話說（卡片會自己補 AI 的換句話說）
+function phrWatch(id,n,rc,bid){ n=n||0; if(n>60) return; setTimeout(async()=>{ try{ const L=await api.get('/api/phrases'), x=L.find(y=>y.id===id||String(y.id).startsWith(id+'-'));
+  if(!x||x.status==='error') return loadMarks();
+  if(x.status==='done'){ await loadMarks(); const y=(PLIST||[]).find(z=>z.id===x.id)||x;
+    if(!WCARD&&!NOTEEL&&!$('dlg').open&&(!bid||(BOOK&&BOOK.meta.id===bid))) phCard(y,rc||{left:innerWidth/2-190,top:120,bottom:140,right:innerWidth/2});
+    return; } }catch(e){} phrWatch(id,n+1,rc,bid); },n<5?2000:4000); }
 // 點文章裡的底線
 async function vwCard(v,rc,page){ hideCard(); const d=document.createElement('div'); d.className=page?'wcard wpage':'wcard'; if(!page) d.setAttribute('role','dialog'); let r=v.m?{t:v.m}:null, ai=null, conf=false, col=null, synB=false;
   const live=()=>WCARD===d||VPAGE===d;
   const loadCol=async(force)=>{ if(v.w.split(/\s+/).length>3) return; col='busy'; if(live()) draw(); try{ col=await api.get('/api/colloc?w='+encodeURIComponent(v.w)+'&ctx='+encodeURIComponent((v._ctx||v.ctx||'').slice(0,300))+(force?'&force=1':'')); }catch(e){ col={err:e.message}; } if(live()) draw(); };
   const draw=()=>{ const en=(r&&r.en)||{}; if(page) d.innerHTML=vwPageHtml(v,r,ai,col,synB,conf); else d.innerHTML=`<div class="hd"><span class="hw" style="color:var(--vw)">${esc(v.w)}</span><button type="button" class="ib ghost saybtn" data-say title="發音" aria-label="發音">${ICSAY}</button><span class="grow"></span><span class="tag vwc">◆ 我的單字</span></div>${en.phonetic?`<div class="phon">${esc(en.phonetic)}</div>`:''}
-    ${meaningHtml(r)}${ai?`<div class="aibox">${ai==='busy'?'<span class="note"><span class="spin"></span>AI 解釋中…</span>':ai.err?`<span class="err">${esc(ai.err)}</span>`:`<div><b>${esc(ai.pos||'')}</b> ${esc(ai.zh||'')}</div>${ai.note?`<div class="note">${esc(ai.note)}</div>`:''}`}</div>`:''}
+    ${meaningHtml(r,(()=>{ const f=formsHtml(v); return f?`<div><div class="lab">詞性變化</div>${f}</div>`:''; })())}${ai?`<div class="aibox">${ai==='busy'?'<span class="note"><span class="spin"></span>AI 解釋中…</span>':ai.err?`<span class="err">${esc(ai.err)}</span>`:`<div><b>${esc(ai.pos||'')}</b> ${esc(ai.zh||'')}</div>${ai.note?`<div class="note">${esc(ai.note)}</div>`:''}`}</div>`:''}
     ${synHtml(v.syn,v.w.includes(' ')?'也可以說':'同義詞',synB)}${relHtml('v',v)}${colHtml(col)}
     ${v.note?`<div><div class="lab">我的筆記</div><div>${esc(v.note)}</div></div>`:''}
     ${v.ctx?`<div><div class="lab">收藏時的句子</div><div class="ctx">${ctxBold(v.ctx,v.k)}</div></div>`:''}
@@ -2558,8 +2587,8 @@ async function vwCard(v,rc,page){ hideCard(); const d=document.createElement('di
   if(page){ VPAGE=d; draw(); $('vLib').innerHTML=''; $('vLib').appendChild(d); } else { draw(); placeCard(d,rc); }
   // 詞性變化：只有單字頁用（舊的字第一次打開才請 AI 找，存起來）
   const loadForms=async(force)=>{ v._fb=true; if(live()) draw(); try{ const j=await api.post('/api/vocab/forms',{k:v.k,force:!!force}); v.forms=j.forms||[]; const o=(VLIST||[]).find(x=>x.k===v.k); if(o) o.forms=v.forms; }catch(e){ v.forms={err:e.message}; } v._fb=false; if(live()) draw(); };
-  if(page) d.onclick=e=>{ if(e.target.closest('[data-formre]')) loadForms(true); };
-  loadCol(false); if(v.syn==null||(v.syn&&v.syn.err)) loadSyn(false); if(page&&!v.w.includes(' ')&&(v.forms==null||(v.forms&&v.forms.err))) loadForms(false);
+  d.addEventListener('click',e=>{ if(e.target.closest('[data-formre]')) loadForms(true); });
+  loadCol(false); if(v.syn==null||(v.syn&&v.syn.err)) loadSyn(false); if(!v.w.includes(' ')&&(v.forms==null||(v.forms&&v.forms.err))) loadForms(false);
   if(!r||!r.en){ try{ r=await api.get('/api/meaning?w='+encodeURIComponent(v.w)); }catch(e){} if(live()) draw(); } }
 /* 我的字典：點單字打開一整頁（跟小卡片同樣的資料，排成固定的格式） */
 let VOPEN=null, VPAGE=null, VPY=0, VHIST=[];     // VOPEN：單字的 k，或 'p:'+句子 id；VHIST：從串連點進來的上一頁
@@ -2593,7 +2622,8 @@ function phPageHtml(x,conf,ids){ const tg=PIT(x), sec=pgSec(), stripLab=h=>h.rep
       ${sec('中文意思',x.zh?`<div class="zhm">${esc(x.zh)}</div>`:'')}
       ${sec('句型',x.pattern&&x.pattern!==x.key?`<div style="color:var(--ph);font-family:var(--f-mono);font-size:14px">${esc(x.pattern)}</div>`:'')}
       ${sec('用法說明',(x.note?`<div>${esc(x.note)}</div>`:'')+piExtra(x))}
-      ${sec('也可以說',syn&&stripLab(syn))}
+      ${sec('也可以說',x._ab?'<div class="note"><span class="spin"></span>AI 找常用的換句話說…</div>':syn&&stripLab(syn))}
+      ${sec('整句也可以這樣說',(x.para||[]).length?`<div class="exs">${x.para.map(y=>`<div lang="en">${esc(y.en)}${y.zh?`<small>${esc(y.zh)}</small>`:''}</div>`).join('')}</div>`:'')}
     </div><div>
       ${sec('串連：我收藏過的相關說法',relHtml('p',x,true))}
       ${sec('例句',(x.examples||[]).length?`<div class="exs">${x.examples.map(e=>`<div>${bold2(e.en||'')}<small>${bold2(e.zh||'')}</small></div>`).join('')}</div>`:'')}
@@ -2650,7 +2680,7 @@ function phCard(x,rc,span,page){ hideCard(); const d=document.createElement('div
     const tg=PIT(x);
     if(page) d.innerHTML=phPageHtml(x,conf,ids); else d.innerHTML=`<div class="hd"><span class="key"${tg?' style="color:var(--pi)"':''}>${esc(x.key||x.text)}</span><span class="grow"></span>${tg?`<span class="tag pic">${tg}・${PITN[tg]}</span>`:'<span class="tag phc">✦ 我的句子</span>'}</div>
     ${x.zh?`<div class="zhm">${esc(x.zh)}</div>`:''}${piExtra(x)}${x.pattern&&x.pattern!==x.key?`<div><div class="lab">句型</div><div style="color:var(--ph);font-family:var(--f-mono);font-size:13px">${esc(x.pattern)}</div></div>`:''}
-    ${x.note?`<div class="note">${esc(x.note)}</div>`:''}${synHtml(x.alts,'也可以說')}${relHtml('p',x)}${ex?`<div><div class="lab">例句</div><div class="exs"><div>${bold2(ex.en||'')}<small>${bold2(ex.zh||'')}</small></div></div></div>`:''}
+    ${x.note?`<div class="note">${esc(x.note)}</div>`:''}${x._ab?paraHtml(null,true):synHtml(x.alts,'也可以說')+paraHtml(x.para?{sent:x.para}:null)}${relHtml('p',x)}${ex?`<div><div class="lab">例句</div><div class="exs"><div>${bold2(ex.en||'')}<small>${bold2(ex.zh||'')}</small></div></div></div>`:''}
     ${x.text&&x.text!==x.key?`<div><div class="lab">收藏的原句</div><div class="ctx">${esc(x.text)}</div></div>`:''}
     <div class="note">${x.title?`收藏自〈${esc(x.title)}〉`:''}${(x.more||[]).length?`・另外在 ${x.more.length} 個地方也收藏過`:''}</div>
     <div class="acts">${conf?`<span class="note">${ids.length>1?`這個句型收藏了 ${ids.length} 筆，會一起移除。確定？`:'確定移除這個句型？'}</span><button type="button" class="small" data-no>取消</button><button type="button" class="small danger" data-yes>移除</button>`:
@@ -2660,7 +2690,10 @@ function phCard(x,rc,span,page){ hideCard(); const d=document.createElement('div
     if(q('[data-del]')) q('[data-del]').onclick=()=>{ conf=true; draw(); };
     if(q('[data-no]')) q('[data-no]').onclick=()=>{ conf=false; draw(); };
     if(q('[data-yes]')) q('[data-yes]').onclick=async()=>{ try{ for(const id of ids) await api.post('/api/phrase/del',{id}); }catch(e){ return toast('移除失敗：'+esc(e.message),5000); } hideCard(); toast(ids.length>1?`已移除 ${ids.length} 筆`:'已移除'); await loadMarks(); if(page){ VPAGE=null; return pgBack(); } if(!$('vLib').hidden) renderLib(true); }; };
-  if(page){ VPAGE=d; draw(); $('vLib').innerHTML=''; $('vLib').appendChild(d); } else { draw(); placeCard(d,rc); } }
+  if(page){ VPAGE=d; draw(); $('vLib').innerHTML=''; $('vLib').appendChild(d); } else { draw(); placeCard(d,rc); }
+  // 舊的句子收藏還沒有「也可以說」、整句改寫：第一次打開才請 AI 補（存起來）
+  if(x.status==='done'&&((x.alts||[]).length<4||x.para==null)&&!x._ab&&!x._abDone){ x._ab=true; draw();
+    api.post('/api/phrase/alts',{id:x.id}).then(j=>{ if(j&&j.id){ x.alts=j.alts||[]; x.para=j.para||[]; } }).catch(()=>{ x.para=x.para||[]; }).finally(()=>{ x._ab=false; x._abDone=true; if(d.isConnected) draw(); }); } }
 
 /* ---------- 字典頁、句子收藏頁 ---------- */
 let VSORT=LS.get('vsort','forgot'), VSHOW=150, PSHOW=150;

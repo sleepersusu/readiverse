@@ -743,7 +743,7 @@ def phrase_classify(pid):
               '  "pattern": "the reusable pattern, e.g. \'take + sth + for granted\' or \'It never occurred to sb that + clause\'",\n'
               '  "note": "1-2 sentences in Traditional Chinese: when and how to use it, register (formal/informal), common mistakes",\n'
               + PT_FIELDS +
-              '  "alts": [{"en": "another COMMON way to say the same thing (a phrase a learner will really meet; most common first)", "zh": "short Traditional Chinese meaning", "note": "very short Traditional Chinese note on the difference (更口語、更正式、語氣較弱…), or empty"}] (2-4 items),\n'
+              '  "alts": [{"en": "another COMMON way to say the same thing (a phrase a learner will really meet; most common first)", "zh": "short Traditional Chinese meaning", "note": "very short Traditional Chinese note on the difference (更口語、更正式、語氣較弱…), or empty"}] (4-6 items: include synonyms of the key verb/phrase AND other common structures that say the same thing),\n'
               '  "examples": [{"en": "a natural sentence using it, with the expression wrapped in **double asterisks**", "zh": "中文翻譯（中文裡對應的說法也用 **  ** 標出來）"}]}]}\n'
               'Give 2 examples per item. For an item with "same_as", you may leave zh, pattern, note and examples empty.')
     j = _ai_json(prompt, dict, 240)
@@ -760,7 +760,7 @@ def phrase_classify(pid):
             fields = {'key': key, 'zh': str(it.get('zh') or ''), 'pattern': str(it.get('pattern') or ''), 'note': str(it.get('note') or ''),
                       'examples': [e for e in (it.get('examples') or []) if isinstance(e, dict)][:4], 'status': 'done', 'error': '',
                       'alts': [{'en': str(a.get('en'))[:80], 'zh': str(a.get('zh') or '')[:60], 'note': str(a.get('note') or '')[:60]}
-                               for a in (it.get('alts') or []) if isinstance(a, dict) and a.get('en')][:4]}
+                               for a in (it.get('alts') or []) if isinstance(a, dict) and a.get('en')][:6]}
             fields.update(pt_fields(it))
             same = it.get('same_as')
             if same in ids:                         # 已經收藏過同一個說法：記在那一筆底下

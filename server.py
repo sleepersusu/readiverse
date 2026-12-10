@@ -622,6 +622,41 @@ def gquiz_log(items, book='', page=None):
     return {'n': len(rows)}
 
 
+def PARAF(): return os.path.join(LIB, '_換句話說.json')
+PARA_LOCKS = {}
+
+
+def paraphrase(text, focus='', kind=''):
+    """換句話說：focus（片語、句型、文法結構、語氣強的字）常用的其他說法，再把整句改寫 1-2 種。
+    AI 只問一次（Haiku），存在書庫的 _換句話說.json"""
+    text = re.sub(r'\s+', ' ', str(text or '')).strip()[:700]; focus = re.sub(r'\s+', ' ', str(focus or '')).strip()[:200]
+    if len(re.findall(r'[A-Za-z]{2,}', text + ' ' + focus)) < 2: raise ValueError('句子太短')
+    key = hashlib.sha1((text + '\n' + focus).encode()).hexdigest()[:16]
+    lk = PARA_LOCKS.setdefault(key, threading.Lock())
+    with lk:
+        C = read_json(PARAF(), {}) or {}
+        if key in C and 'full' in C[key]: return C[key]
+        j = ai_json('An English learner is reading this sentence: "%s".\n%s'
+                    'Give COMMON paraphrases a learner will really meet and can reuse in writing (no rare or overly literary wording):\n'
+                    '"alts": 4-6 other common ways to express %s with the same meaning in this context (synonyms AND different structures), most common first; each {"en", "zh" (short Traditional Chinese, 台灣用語), "note" (very short Traditional Chinese: 比較正式／口語／語氣更強… or "")}\n'
+                    '"sent": 1-2 natural rewrites of the WHOLE sentence using a different structure (e.g. clause → phrase, passive → active), each {"en", "zh" (what changed, very short Traditional Chinese)}\n'
+                    '"full": if the focus part is a reduced / elliptical structure (participle phrase = reduced relative or adverbial clause, appositive, infinitive phrase, omitted that / which / who + be, omitted subject, etc.), '
+                    'the COMPLETE original sentence (the whole sentence, nothing cut, no "…") with every omitted word restored and the verb form changed back '
+                    '(e.g. "a series exploring X" → "a series **which explores** X"); wrap the restored or changed words in **double asterisks**. Otherwise ""\n'
+                    '"fullzh": if "full" is given, one short Traditional Chinese line saying what was omitted / changed (例：省略了 which，explores 改成 exploring), else ""\n'
+                    'Reply with ONLY JSON: {"alts": [...], "sent": [...], "full": "", "fullzh": ""}'
+                    % (text, ('Focus on: "%s"%s.\n' % (focus, (' (%s)' % kind) if kind else '')) if focus else '',
+                       'the focus part' if focus else 'the key phrase of the sentence'), dict, 120)
+        cl = lambda L, ks: [{k: str(x.get(k) or '')[:160] for k in ks} for x in (L or []) if isinstance(x, dict) and x.get('en')]
+        out = {'alts': cl(j.get('alts'), ('en', 'zh', 'note'))[:6], 'sent': cl(j.get('sent'), ('en', 'zh'))[:2],
+               'full': str(j.get('full') or '').strip()[:1200], 'fullzh': str(j.get('fullzh') or '').strip()[:160]}
+        with LOCK:
+            C = read_json(PARAF(), {}) or {}; C[key] = out
+            if len(C) > 4000: C = dict(list(C.items())[-3000:])
+            write_json(PARAF(), C)
+        return out
+
+
 def QLF(): return os.path.join(LIB, '_測驗紀錄.json')
 
 
@@ -2523,6 +2558,18 @@ class H(BaseHTTPRequestHandler):
                 except ValueError as e: return self.err(400, str(e))
             if act == 'del': rv_dict.phrase_del(j.get('id')); return self.send(200, {'ok': True})
             if act == 'retry': rv_dict.phrase_retry(j.get('id')); return self.send(200, {'ok': True})
+            if act == 'alts':                                  # 舊的句子收藏沒有「也可以說」：第一次打開才補
+                x = next((y for y in rv_dict.phrases() if y.get('id') == j.get('id')), None)
+                if not x: return self.err(404, '沒有這句')
+                if len(x.get('alts') or []) >= 4 and x.get('para') is not None and not j.get('force'): return self.send(200, x)
+                try: r = paraphrase(x.get('ctx') or x.get('text') or '', x.get('key') or x.get('text') or '', 'saved phrase')
+                except ValueError as e: return self.err(400, str(e))
+                except RuntimeError as e: return self.err(502, str(e))
+                A, seen = [], set()                            # 原本的「也可以說」＋新找到的，合起來最多 6 個
+                for a in (x.get('alts') or []) + r['alts']:
+                    k = re.sub(r'[^a-z ]', '', a.get('en', '').lower()).strip()
+                    if k and k not in seen and k != re.sub(r'[^a-z ]', '', (x.get('key') or '').lower()).strip(): seen.add(k); A.append(a)
+                return self.send(200, rv_dict._phr_update(x['id'], alts=A[:6], para=r['sent']) or {})
             if act == 'quiz':
                 x = next((y for y in rv_dict.phrases() if y.get('id') == j.get('id')), None)
                 if not x: return self.err(404, '沒有這句')
@@ -2613,6 +2660,11 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {'paras': gquiz_pool((qs.get('cats') or [''])[0].split(','))})
         if p == ['notes'] and m == 'GET':               # 首頁「我的筆記」
             return self.send(200, all_notes())
+        if p == ['paraphrase'] and m == 'POST':        # 換句話說（文法卡、句子卡）
+            j = self.body_json()
+            try: return self.send(200, paraphrase(j.get('text', ''), j.get('focus', ''), j.get('kind', '')))
+            except ValueError as e: return self.err(400, str(e))
+            except RuntimeError as e: return self.err(502, str(e))
         if p == ['ask'] and m == 'POST':                # 選取文字問 AI
             try: return self.send(200, ask_ai(self.body_json()))
             except ValueError as e: return self.err(400, str(e))

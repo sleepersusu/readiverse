@@ -557,6 +557,151 @@ def zh_align(items):
     return [got.get(k, '') for k in range(len(items))]
 
 
+# ---------- 文法模式：每一段標出 S／V／O、子句、詞性、代名詞指誰，附中文解釋（一頁分析一次，存在 grammar.json）----------
+GRAMMAR_V = 4          # 4 多了 mod（修飾誰）；3 的舊分析照用（只是少了「修飾誰」題），不重花 AI
+GR_LOCKS = {}
+GR_KINDS = {'S', 'V', 'BEV', 'AUX', 'PP', 'ING', 'O', 'C', 'ADV', 'ADJ', 'PREP', 'POBJ', 'CONJ', 'TURN', 'CAUSE', 'PRON', 'RELP', 'CL', 'PH', 'TONE'}
+GRAMMAR_PROMPT = '''You are an English grammar teacher for a Taiwanese student. Analyse EVERY sentence of each numbered paragraph completely, including everything inside clauses and phrases (nested clauses too).
+
+Return marks for each paragraph. Each mark:
+  "q": the exact text, copied character for character from the paragraph (keep punctuation and curly quotes as they are)
+  "k": one of
+     S    subject (the whole subject noun phrase, e.g. "These tendencies", "All of these links")
+     V    main/lexical verb
+     BEV  be verb (is/are/was/were/be/been/being)
+     AUX  helping verb (may, can, will, would, should, must, do/does/did, have/has/had when helping)
+     PP   past participle used as a verb (passive or reduced clause, e.g. "described", "known")
+     ING  -ing participle used as a verb
+     O    object (the whole noun phrase)
+     C    complement (after be or linking verbs)
+     ADV  adverb          ADJ  adjective (predicative or important ones only)
+     PREP preposition     POBJ object of a preposition (the noun phrase after it)
+     CONJ conjunction (and, but, or, because, while, that introducing a noun clause, how/what/whether introducing a noun clause)
+     TURN a signal of contrast/concession (however, but, while = although, even so, yet, though, despite, nevertheless)
+     CAUSE a signal of cause/result (because, so, therefore, as a result, thus, due to)
+     PRON a pronoun that refers back to something (it, they, them, this, these, those, its, their)
+     RELP a relative pronoun/adverb (who, whom, whose, which, that, where, when) introducing an adjective clause
+     CL   a clause; "c": "adv" for adverbial clauses, "rel" for adjective/relative clauses, "noun" for noun clauses
+     TONE a word whose STRENGTH or ATTITUDE matters for reading: strongly charged words (devastating, crucial, alarming, dramatically, profound, overwhelming) or hedging/softening words (may, might, somewhat, suggest, arguably, relatively). Only words that really carry tone — usually 0–3 per paragraph. The same word may also have its grammar mark.
+     PH   a phrase worth bracketing (participle phrase, reduced relative clause, appositive, infinitive phrase); "c": "ph"
+  "t": CL and PH only: a short Chinese name, e.g. 讓步子句, 原因子句, 時間子句, 條件子句, 形容詞子句, 名詞子句（受詞）, 分詞構句, p.p. 修飾 traits, 同位語, 不定詞片語
+  "t" for TONE: exactly one of 強烈, 保留, 負面, 正面 (強烈 = much stronger than a neutral word; 保留 = the writer is hedging)
+  for TONE, "b" = how strong it is compared with a neutral word (e.g. "devastating＝毀滅性的，比 bad、harmful 強很多"), "w" = what the writer signals with it (e.g. "作者用很重的字，預告接下來要講的後果很嚴重")
+  "mod": CL with c "rel", and PH that modifies a noun (participle phrase after a noun, appositive, infinitive after a noun): the exact words of the noun phrase it modifies; otherwise omit
+  "to": PRON and RELP only: the exact earlier words it refers to (copied exactly; may be in an earlier paragraph)
+  "a": 通常 — the general rule of this grammar point, Traditional Chinese (台灣用語), under 40 字. e.g. "may + 原形動詞", "be known as + 名稱：被稱為…"
+  "b": 這裡 — how it is used in THIS sentence, under 45 字. If words were OMITTED (reduced relative clause, elliptical clause, omitted relative pronoun, omitted subject + be), ALWAYS restore them here, e.g. "＝which are known as the Big Five（which are 省略了）", "＝When they were asked（they were 省略了）", "＝the book that I read（that 省略了）"
+  "w": 為什麼 — why the writer uses it this way (agreement, tense, why passive, why this word order, its role in the argument), under 50 字; "" if nothing worth saying
+
+Rules:
+- List marks in reading order by where they START; when a clause/phrase and a word start at the same place, list the clause/phrase first.
+- Do not give S/O/C to a whole clause: mark the clause with CL ("t" says its role, e.g. 名詞子句（受詞）) and mark S/V/O inside it.
+- A word may have two marks when needed (e.g. "it" as O and as PRON; "that" as RELP and as S of its clause).
+- Split verb groups: "may understand" = AUX "may" + V "understand"; "have been shown" = AUX "have" + AUX "been" + PP "shown".
+- Skip articles and ordinary nouns that are not S/O/C/POBJ.
+- S, O, C and POBJ cover only the core noun phrase (with its articles and adjectives): stop BEFORE a following relative clause, participle phrase or prepositional phrase, which get their own marks. e.g. POBJ "five broad traits", not "five broad traits supported by decades of research".
+- For simple marks (PREP, POBJ, ADJ, ADV, S, O) keep "a"/"b" very short and "w" "".
+- Chinese must be Traditional characters, Taiwan usage. Never Simplified.
+
+Reply with ONLY JSON: {"1": [marks...], "2": [marks...]}
+
+'''
+
+
+def GQF(): return os.path.join(LIB, '_文法測驗.json')
+
+
+def gquiz_log(items, book='', page=None):
+    """文法測驗每一題的對錯（統計弱點用）：[{c: 類別, ok, mine: 你標的, ans: 答案}]，最多留 5000 筆"""
+    t = int(time.time() * 1000)
+    rows = [{'t': t, 'book': str(book)[:20], 'page': page, 'c': str(x.get('c') or '')[:20], 'ok': bool(x.get('ok')),
+             'mine': str(x.get('mine') or '')[:30], 'ans': str(x.get('ans') or '')[:30], 'q': str(x.get('q') or '')[:80]}
+            for x in items if isinstance(x, dict) and x.get('c')][:200]
+    with LOCK:
+        j = read_json(GQF(), {}) or {}; L = (j.get('log') or []) + rows; j['log'] = L[-5000:]; write_json(GQF(), j)
+    return {'n': len(rows)}
+
+
+def QLF(): return os.path.join(LIB, '_測驗紀錄.json')
+
+
+def quiz_log(kind, w, ok, cat=''):
+    """單字、片語測驗每一題的對錯（儀表板用；最多留 8000 筆）"""
+    row = {'t': int(time.time() * 1000), 'kind': kind, 'w': str(w or '')[:80], 'ok': bool(ok), 'c': cat}
+    with LOCK:
+        j = read_json(QLF(), {}) or {}; L = (j.get('log') or []) + [row]; j['log'] = L[-8000:]; write_json(QLF(), j)
+
+
+def gquiz_pool(cats, n=40):
+    """「專門練弱點」的題目：書庫裡已經做過文法分析的段落（不用再問 AI），含有弱點類別的優先"""
+    import random
+    want = set(cats or []); out = []
+    for b in load_index()['books']:
+        d = os.path.join(LIB, b['id']); G = read_json(os.path.join(d, 'grammar.json'), {}) or {}
+        if not G: continue
+        pages = read_json(os.path.join(d, 'pages.json'), []) or []
+        for pno, g in G.items():
+            try: P = pages[int(pno)]
+            except Exception: continue
+            for i, ms in (g.get('paras') or {}).items():
+                try: t = P[int(i)]
+                except Exception: continue
+                if not isinstance(t, str) or not ms: continue
+                kinds = {m.get('k') for m in ms}
+                score = len(kinds & want) + random.random()
+                out.append((score, {'book': b['id'], 'title': b.get('title', ''), 'page': int(pno), 'i': int(i), 'text': t, 'marks': ms}))
+    out.sort(key=lambda x: -x[0])
+    return [x[1] for x in out[:n]]
+
+
+def grammar_paras(pars):
+    """幾段一起問（Sonnet：文法要準）；回傳 {段落序號: [marks]}，q 在原文裡找不到的標記丟掉"""
+    L = ['[%d]\n%s' % (n + 1, t[:3000]) for n, t in enumerate(pars)]
+    j = ai_json(GRAMMAR_PROMPT + '\n\n'.join(L), dict, 420, kind='best')
+    out = {}
+    for n, t in enumerate(pars):
+        ms = j.get(str(n + 1)) or j.get('[%d]' % (n + 1)) or []
+        keep = []
+        for x in ms if isinstance(ms, list) else []:
+            if not isinstance(x, dict): continue
+            q, k = str(x.get('q') or ''), str(x.get('k') or '').upper()
+            if not q or q not in t or k not in GR_KINDS: continue
+            m = {f: str(x.get(f))[:200] for f in ('q', 't', 'to', 'a', 'b', 'w', 'c', 'mod') if x.get(f)}
+            m['k'] = k; keep.append(m)
+        out[n] = keep
+    return out
+
+
+def grammar_page(bid, pno):
+    """一頁的文法分析：存過、文字也沒變就直接用；不然請 AI 分析（長頁分幾批同時跑）"""
+    d = book_dir(bid); pages = read_json(os.path.join(d, 'pages.json'), []) or []
+    if not (0 <= pno < len(pages)): raise ValueError('沒有這一頁')
+    P = pages[pno] if isinstance(pages[pno], list) else []
+    idx = [i for i, t in enumerate(P) if isinstance(t, str) and len(re.findall(r'[A-Za-z]{2,}', t)) >= 3]
+    h = hashlib.sha1(json.dumps([P[i] for i in idx], ensure_ascii=False).encode()).hexdigest()[:16]
+    f = os.path.join(d, 'grammar.json')
+    with LOCK: lk = GR_LOCKS.setdefault('%s:%d' % (bid, pno), threading.Lock())
+    with lk:                                      # 雙頁、重畫同時要同一頁：只問一次
+        g = (read_json(f, {}) or {}).get(str(pno))
+        if g and g.get('h') == h and (g.get('v') or 0) >= 3: return g['paras']
+        if not idx: return {}
+        batches, cur, n = [], [], 0               # 一批大約 1500 字（每個標記都有解釋，回應很長）
+        for i in idx:
+            if cur and n + len(P[i]) > 1500: batches.append(cur); cur, n = [], 0
+            cur.append(i); n += len(P[i])
+        if cur: batches.append(cur)
+        from concurrent.futures import ThreadPoolExecutor
+        def run(b):
+            r = grammar_paras([P[i] for i in b]); return {str(b[k]): v for k, v in r.items()}
+        res = {}
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            for r in ex.map(run, batches): res.update(r)
+        with LOCK:
+            G = read_json(f, {}) or {}; G[str(pno)] = {'h': h, 'v': GRAMMAR_V, 'paras': res, 't': int(time.time())}
+            write_json(f, G)
+        return res
+
+
 # ---------- 文字清理（程式碼，不用 AI）：頁首頁尾、OCR 雜訊、跨頁斷字、圖表旁的碎字 ----------
 def is_text(x): return isinstance(x, str)
 
@@ -2354,6 +2499,21 @@ class H(BaseHTTPRequestHandler):
                 if not v: return self.err(404, '沒有這個字')
                 return self.send(200, rv_dict.vocab_update(k, forgot=(v.get('forgot') or 0) + 1, forgotT=int(time.time() * 1000)))
             if act == 'note': return self.send(200, rv_dict.vocab_update(k, note=str(j.get('note') or '')[:2000]) or {})
+            if act == 'forms':                                 # 詞性變化（舊的字第一次打開單字頁才補）
+                try: return self.send(200, {'forms': rv_dict.vocab_forms(k, force=bool(j.get('force')))})
+                except ValueError as e: return self.err(404, str(e))
+                except RuntimeError as e: return self.err(502, str(e))
+            if act == 'syn':                                   # 同義詞（舊的字第一次打開單字卡才補）
+                try: return self.send(200, {'syn': rv_dict.vocab_syn(k, force=bool(j.get('force')))})
+                except ValueError as e: return self.err(404, str(e))
+                except RuntimeError as e: return self.err(502, str(e))
+            if act == 'quiz':                                  # 測驗：記下考過幾次；不知道的「忘記」+1（跟加入複習一樣）
+                v = next((x for x in rv_dict.vocab() if x['k'] == k), None)
+                if not v: return self.err(404, '沒有這個字')
+                kw = {'quizT': int(time.time() * 1000), 'quizN': (v.get('quizN') or 0) + 1}
+                if not j.get('ok'): kw.update(forgot=(v.get('forgot') or 0) + 1, forgotT=kw['quizT'])
+                quiz_log('v', v.get('w'), j.get('ok'), '片語' if ' ' in (v.get('w') or '') else '單字')
+                return self.send(200, rv_dict.vocab_update(k, **kw))
         if p == ['phrases'] and m == 'GET':
             return self.send(200, rv_dict.phrases())
         if p[:1] == ['phrase'] and len(p) == 2 and m == 'POST':
@@ -2363,6 +2523,13 @@ class H(BaseHTTPRequestHandler):
                 except ValueError as e: return self.err(400, str(e))
             if act == 'del': rv_dict.phrase_del(j.get('id')); return self.send(200, {'ok': True})
             if act == 'retry': rv_dict.phrase_retry(j.get('id')); return self.send(200, {'ok': True})
+            if act == 'quiz':
+                x = next((y for y in rv_dict.phrases() if y.get('id') == j.get('id')), None)
+                if not x: return self.err(404, '沒有這句')
+                kw = {'quizT': int(time.time() * 1000), 'quizN': (x.get('quizN') or 0) + 1}
+                if not j.get('ok'): kw.update(forgot=(x.get('forgot') or 0) + 1, forgotT=kw['quizT'])
+                quiz_log('p', x.get('key') or x.get('text'), j.get('ok'), {'phrasal': '片語動詞', 'idiom': '慣用語'}.get(x.get('ptype'), '句型'))
+                return self.send(200, rv_dict._phr_update(x['id'], **kw) or {})
         if p == ['ielts-import'] and m == 'GET':
             return self.send(200, rv_dict.ielts_info())
         if p == ['ielts-import'] and m == 'POST':
@@ -2438,6 +2605,12 @@ class H(BaseHTTPRequestHandler):
             j = self.body_json()
             if j.get('quit'): session_release(); threading.Timer(0.5, lambda: os._exit(0)).start(); return self.send(200, {'ok': True})
             return self.send(200, session_check(force=bool(j.get('force'))))
+        if p == ['gquiz', 'log'] and m == 'POST':      # 文法測驗：記下每一題的對錯
+            j = self.body_json(); return self.send(200, gquiz_log(j.get('items') or [], j.get('book', ''), j.get('page')))
+        if p == ['gquiz', 'stats'] and m == 'GET':
+            return self.send(200, {'log': (read_json(GQF(), {}) or {}).get('log') or [], 'qlog': (read_json(QLF(), {}) or {}).get('log') or []})
+        if p == ['gquiz', 'pool'] and m == 'GET':
+            return self.send(200, {'paras': gquiz_pool((qs.get('cats') or [''])[0].split(','))})
         if p == ['notes'] and m == 'GET':               # 首頁「我的筆記」
             return self.send(200, all_notes())
         if p == ['ask'] and m == 'POST':                # 選取文字問 AI
@@ -2583,6 +2756,13 @@ class H(BaseHTTPRequestHandler):
                     write_json(os.path.join(d, 'state.json'), st)
                     update_book(bid, notes=notes, marks=marks)
                 return self.send(200, {'ok': True, 'notes': notes, 'marks': marks})
+            if sub == 'grammar-cached' and m == 'GET':    # 只拿存好的（不會叫 AI）
+                g = (read_json(os.path.join(d, 'grammar.json'), {}) or {}).get((qs.get('page') or ['-1'])[0]) or {}
+                return self.send(200, {'paras': g.get('paras') if (g.get('v') or 0) >= 3 else None})
+            if sub == 'grammar' and m == 'POST':       # 文法模式：這一頁每句的 S／V／O、子句、詞性和解釋
+                try: return self.send(200, {'paras': grammar_page(bid, int(self.body_json().get('page', -1)))})
+                except ValueError as e: return self.err(400, str(e))
+                except RuntimeError as e: return self.err(502, str(e))
             if sub == 'zh-align' and m == 'POST':      # 英文畫的螢光筆 → 中文翻譯裡對應的那幾個字
                 items = [x for x in (self.body_json().get('items') or []) if isinstance(x, dict)][:40]
                 if not items: return self.send(200, {'zh': []})

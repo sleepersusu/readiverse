@@ -534,6 +534,106 @@ def colloc_warm(w, ctx=''):
     threading.Thread(target=go, daemon=True).start()
 
 
+SYN_BUSY = set()
+
+
+def synonyms(w, ctx=''):
+    """同義詞／替換說法：AI 挑 3-5 個常用的（照收藏時那句的意思），再用 Google Books 語料排「哪個最常用」。
+    回傳 [{"w", "zh", "note", "f"}]（f：每十億字出現幾次，查不到語料就沒有 f，照 AI 的順序）"""
+    w = str(w or '').strip()[:80]
+    if not wkey(w): return []
+    j = _ai_json('An English learner saved the English word or phrase "%s"%s. '
+                 'Give 3-5 COMMON synonyms or alternative expressions with the same meaning as used there (for a phrase, other common ways to say it). '
+                 'Only words or phrases a learner will really meet and use — no rare, archaic or overly literary ones. Use the same part of speech / form so they can replace it. '
+                 'For each: "w" the synonym (base form), "zh" its meaning in short natural Traditional Chinese (台灣用語), '
+                 '"note" a very short Traditional Chinese note on how it differs from "%s" (語氣更強、比較口語、比較正式、只用在…), or "" if it is basically the same. '
+                 'Reply with ONLY JSON: {"syn": [{"w": "...", "zh": "...", "note": "..."}]}'
+                 % (w, (' while reading this sentence: "%s"' % str(ctx)[:400]) if ctx else '', w), dict, 120)
+    out, seen = [], {wkey(w)}
+    for x in j.get('syn') or []:
+        if not isinstance(x, dict) or not x.get('w'): continue
+        k = wkey(x['w'])
+        if not k or k in seen: continue
+        seen.add(k); out.append({'w': str(x['w'])[:60], 'zh': str(x.get('zh') or '')[:60], 'note': str(x.get('note') or '')[:60]})
+    out = out[:5]
+    try:                                            # 哪個最常用：真實語料的頻率（連不上就照 AI 的順序）
+        fr = _ng_freq([x['w'] for x in out])
+        if fr:
+            for x in out:
+                f = fr.get(re.sub(r'\s+', ' ', x['w'].strip().lower()))
+                if f is not None: x['f'] = f
+            if any(x.get('f') for x in out): out.sort(key=lambda x: -(x.get('f') or 0))
+    except Exception: pass
+    return out
+
+
+FORM_BUSY = set()
+POS_ZH = {'noun': 'n.', 'verb': 'v.', 'adjective': 'adj.', 'adverb': 'adv.', 'n': 'n.', 'v': 'v.', 'adj': 'adj.', 'adv': 'adv.'}
+
+
+def word_forms(w):
+    """詞性變化（同一個字家族）：同一個字的其他詞性（debate n. → debate v.）、衍生字（debatable adj.）、不規則變化。
+    回傳 [{"w", "pos", "zh", "note"}]；第一筆以後照常用程度排。片語（有空格）沒有詞性變化 → []"""
+    w = str(w or '').strip()[:40]
+    if not wkey(w) or ' ' in w.strip(): return []
+    j = _ai_json('Word family of the English word "%s" for a learner. List: (1) the word itself once for EACH part of speech it is commonly used as '
+                 '(e.g. "debate" as noun AND as verb), (2) its common derived words in other parts of speech (noun / verb / adjective / adverb, '
+                 'including common un-/in-/dis- forms), (3) irregular past / past participle forms only if irregular. '
+                 'Only forms a learner will really meet — no rare ones; at most 8 items, most common first. '
+                 'For each: "w" the word, "pos" one of noun / verb / adjective / adverb / past / past participle, '
+                 '"zh" its meaning in short natural Traditional Chinese (台灣用語), '
+                 '"note" a very short Traditional Chinese usage note (常用搭配或句型，例如 debate about／over sth、及物動詞) or "". '
+                 'Reply with ONLY JSON: {"forms": [{"w": "...", "pos": "...", "zh": "...", "note": "..."}]}' % w, dict, 120)
+    out, seen = [], set()
+    for x in j.get('forms') or []:
+        if not isinstance(x, dict) or not x.get('w'): continue
+        pos = str(x.get('pos') or '').strip().lower()
+        key = (wkey(x['w']), pos)
+        if not key[0] or key in seen: continue
+        seen.add(key); out.append({'w': str(x['w'])[:40], 'pos': pos[:20], 'zh': str(x.get('zh') or '')[:60], 'note': str(x.get('note') or '')[:70]})
+    return out[:8]
+
+
+def vocab_forms(k, force=False):
+    """收藏的字的詞性變化：存在收藏裡（舊的字第一次打開單字頁才補）"""
+    k = wkey(k)
+    v = next((x for x in vocab() if x['k'] == k), None)
+    if not v: raise ValueError('沒有這個字')
+    if v.get('forms') is not None and not force: return v['forms']
+    if k in FORM_BUSY:
+        for _ in range(90):
+            time.sleep(1)
+            if k not in FORM_BUSY: break
+        v = next((x for x in vocab() if x['k'] == k), None) or {}
+        if v.get('forms') is not None: return v['forms']
+    FORM_BUSY.add(k)
+    try:
+        f = word_forms(v['w']); vocab_update(k, forms=f); return f
+    finally:
+        FORM_BUSY.discard(k)
+
+
+def vocab_syn(k, force=False):
+    """收藏的字的同義詞：存在這個字的收藏裡（舊的字第一次打開才補）"""
+    k = wkey(k)
+    v = next((x for x in vocab() if x['k'] == k), None)
+    if not v: raise ValueError('沒有這個字')
+    if v.get('syn') is not None and not force: return v['syn']
+    if k in SYN_BUSY:
+        for _ in range(90):
+            time.sleep(1)
+            if k not in SYN_BUSY: break
+        v = next((x for x in vocab() if x['k'] == k), None) or {}
+        if v.get('syn') is not None: return v['syn']
+    SYN_BUSY.add(k)
+    try:
+        syn = synonyms(v['w'], v.get('ctx') or '')
+        vocab_update(k, syn=syn)
+        return syn
+    finally:
+        SYN_BUSY.discard(k)
+
+
 def vocab_add(w, ctx='', title='', book='', page=None, src='reading'):
     w = re.sub(r'\s+', ' ', str(w)).strip(" .,;:!?\"“”‘’()")[:80]; k = wkey(w)
     if not k: raise ValueError('不是英文單字')
@@ -544,9 +644,21 @@ def vocab_add(w, ctx='', title='', book='', page=None, src='reading'):
             dup = False
             L.insert(0, {'w': w, 'k': k, 'ctx': str(ctx)[:600], 'title': str(title)[:200], 'book': book, 'page': page, 't': int(time.time() * 1000), 'src': src})
             _save_vocab(L)
+    syn = {}
+    def go():                                       # 查字典的同時請 AI 找同義詞（一起收藏進去）
+        try: syn['v'] = vocab_syn(k)
+        except Exception: pass
+    th = threading.Thread(target=go, daemon=True); th.start()
+    if not dup: threading.Thread(target=lambda: _quiet(vocab_forms, k), daemon=True).start()   # 詞性變化：背景存起來，不用等
     m = lookup(w)
     if not dup and len(k.split()) <= 3: colloc_warm(w, ctx)
-    return {'dup': dup, 'k': k, 'meaning': m}
+    th.join(45)
+    return {'dup': dup, 'k': k, 'meaning': m, 'syn': syn.get('v')}
+
+
+def _quiet(f, *a):
+    try: f(*a)
+    except Exception: pass
 
 
 def vocab_update(k, **kw):
@@ -631,6 +743,7 @@ def phrase_classify(pid):
               '  "pattern": "the reusable pattern, e.g. \'take + sth + for granted\' or \'It never occurred to sb that + clause\'",\n'
               '  "note": "1-2 sentences in Traditional Chinese: when and how to use it, register (formal/informal), common mistakes",\n'
               + PT_FIELDS +
+              '  "alts": [{"en": "another COMMON way to say the same thing (a phrase a learner will really meet; most common first)", "zh": "short Traditional Chinese meaning", "note": "very short Traditional Chinese note on the difference (更口語、更正式、語氣較弱…), or empty"}] (2-4 items),\n'
               '  "examples": [{"en": "a natural sentence using it, with the expression wrapped in **double asterisks**", "zh": "中文翻譯（中文裡對應的說法也用 **  ** 標出來）"}]}]}\n'
               'Give 2 examples per item. For an item with "same_as", you may leave zh, pattern, note and examples empty.')
     j = _ai_json(prompt, dict, 240)
@@ -645,7 +758,9 @@ def phrase_classify(pid):
             key = str(it.get('key') or '').strip()
             if key and key.lower() not in me['text'].lower(): key = ''
             fields = {'key': key, 'zh': str(it.get('zh') or ''), 'pattern': str(it.get('pattern') or ''), 'note': str(it.get('note') or ''),
-                      'examples': [e for e in (it.get('examples') or []) if isinstance(e, dict)][:4], 'status': 'done', 'error': ''}
+                      'examples': [e for e in (it.get('examples') or []) if isinstance(e, dict)][:4], 'status': 'done', 'error': '',
+                      'alts': [{'en': str(a.get('en'))[:80], 'zh': str(a.get('zh') or '')[:60], 'note': str(a.get('note') or '')[:60]}
+                               for a in (it.get('alts') or []) if isinstance(a, dict) and a.get('en')][:4]}
             fields.update(pt_fields(it))
             same = it.get('same_as')
             if same in ids:                         # 已經收藏過同一個說法：記在那一筆底下

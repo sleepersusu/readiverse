@@ -657,6 +657,72 @@ def paraphrase(text, focus='', kind=''):
         return out
 
 
+def TRIF(): return os.path.join(LIB, '_三讀.json')
+
+
+def _tri_cached(key, make):
+    """三讀的 AI 結果存在書庫的 _三讀.json：同樣的內容不再問第二次"""
+    lk = PARA_LOCKS.setdefault('tri' + key, threading.Lock())
+    with lk:
+        C = read_json(TRIF(), {}) or {}
+        if key in C: return C[key]
+        out = make()
+        with LOCK:
+            C = read_json(TRIF(), {}) or {}; C[key] = out
+            if len(C) > 6000: C = dict(list(C.items())[-4500:])
+            write_json(TRIF(), C)
+        return out
+
+
+def tri_guess(items):
+    """三讀第一遍：每個不確定的字（或片語）在這句裡的意思，和你猜的中文對不對（一頁問一次 Haiku）"""
+    L = []
+    for x in (items or [])[:40]:
+        if not isinstance(x, dict): continue
+        w = re.sub(r'\s+', ' ', str(x.get('w') or '')).strip()[:80]
+        if not re.search(r'[A-Za-z]', w): continue
+        L.append({'w': w, 'sent': re.sub(r'\s+', ' ', str(x.get('sent') or '')).strip()[:400], 'g': re.sub(r'\s+', ' ', str(x.get('g') or '')).strip()[:60]})
+    if not L: raise ValueError('沒有要對答案的字')
+    key = 'g' + hashlib.sha1(json.dumps(L, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+    def make():
+        j = ai_json('An English learner marked words they were unsure about while reading, and guessed their meaning in Chinese.\n'
+                    'For EACH item give the meaning of the word AS USED IN THAT SENTENCE and judge the guess.\n'
+                    'Items (JSON): %s\n'
+                    'For each item reply {"zh": the meaning in this sentence (short Traditional Chinese, 台灣用語, at most 12 characters, may give 2 meanings separated by 、), '
+                    '"ok": true if the guess "g" has essentially the same meaning in this context (synonyms and looser wording are fine), false if it is wrong or misleading, null if "g" is empty, '
+                    '"note": if ok is false, one very short Traditional Chinese line on why (例：這裡不是「大膽」，是「投機」), else ""}.\n'
+                    'Reply with ONLY a JSON list in the same order, same length.' % json.dumps(L, ensure_ascii=False), list, 120)
+        R = []
+        for k, x in enumerate(L):
+            y = j[k] if k < len(j) and isinstance(j[k], dict) else {}
+            ok = y.get('ok'); ok = None if not x['g'] else bool(ok)
+            R.append({'w': x['w'], 'zh': str(y.get('zh') or '')[:40], 'ok': ok, 'note': str(y.get('note') or '')[:120] if ok is False else ''})
+        return {'items': R}
+    return _tri_cached(key, make)
+
+
+def tri_compare(en, mine, zh=''):
+    """三讀第二遍：你自己寫的中文理解，跟原文比對（一樣／大致／誤會），指出誤會的地方和造成誤會的片語"""
+    en = re.sub(r'\s+', ' ', str(en or '')).strip()[:2500]; mine = re.sub(r'\s+', ' ', str(mine or '')).strip()[:1200]; zh = str(zh or '').strip()[:2000]
+    if len(re.findall(r'[A-Za-z]{2,}', en)) < 3: raise ValueError('這一段太短')
+    if not mine: raise ValueError('先寫下你的理解')
+    key = 'c' + hashlib.sha1((en + '\n' + mine).encode()).hexdigest()[:16]
+    def make():
+        j = ai_json('An English learner (Taiwanese) read this paragraph WITHOUT a translation and wrote, in Chinese, what they think it says.\n'
+                    'Paragraph: "%s"\nTheir understanding: "%s"\n%s'
+                    'Compare their understanding with what the paragraph really says. They do NOT need to translate every word; judge the MEANING only.\n'
+                    'Reply with ONLY JSON: {"zh": %s, '
+                    '"level": "same" (same meaning; small omissions are fine) | "close" (main idea right, but some part missed, added or a little off) | "wrong" (misunderstood the main point or a key part), '
+                    '"why": if not "same", 1-2 short Traditional Chinese sentences saying exactly which part is misunderstood / added / missed and what it really means (quote their words in 「」); if "same", "", '
+                    '"phrases": up to 3 English phrases / words FROM THE PARAGRAPH that caused the misunderstanding (exact wording as in the paragraph, base form if it is a verb phrase), each {"en", "zh" (short Traditional Chinese)}; [] if "same"}'
+                    % (en, mine, ('A reference translation: "%s"\n' % zh) if zh else '',
+                       '"" ' if zh else 'a natural Traditional Chinese translation of the paragraph (台灣用語)'), dict, 120)
+        lv = str(j.get('level') or '').strip().lower(); lv = lv if lv in ('same', 'close', 'wrong') else 'close'
+        P = [{'en': str(x.get('en') or '')[:80], 'zh': str(x.get('zh') or '')[:40]} for x in (j.get('phrases') or []) if isinstance(x, dict) and x.get('en')][:3]
+        return {'zh': '' if zh else str(j.get('zh') or '')[:2400], 'level': lv, 'why': str(j.get('why') or '')[:400] if lv != 'same' else '', 'phrases': P if lv != 'same' else []}
+    return _tri_cached(key, make)
+
+
 def QLF(): return os.path.join(LIB, '_測驗紀錄.json')
 
 
@@ -2663,6 +2729,15 @@ class H(BaseHTTPRequestHandler):
         if p == ['paraphrase'] and m == 'POST':        # 換句話說（文法卡、句子卡）
             j = self.body_json()
             try: return self.send(200, paraphrase(j.get('text', ''), j.get('focus', ''), j.get('kind', '')))
+            except ValueError as e: return self.err(400, str(e))
+            except RuntimeError as e: return self.err(502, str(e))
+        if p == ['tri', 'guess'] and m == 'POST':      # 三讀第一遍：對答案
+            try: return self.send(200, tri_guess(self.body_json().get('items')))
+            except ValueError as e: return self.err(400, str(e))
+            except RuntimeError as e: return self.err(502, str(e))
+        if p == ['tri', 'compare'] and m == 'POST':    # 三讀第二遍：比對你寫的中文
+            j = self.body_json()
+            try: return self.send(200, tri_compare(j.get('en', ''), j.get('mine', ''), j.get('zh', '')))
             except ValueError as e: return self.err(400, str(e))
             except RuntimeError as e: return self.err(502, str(e))
         if p == ['ask'] and m == 'POST':                # 選取文字問 AI

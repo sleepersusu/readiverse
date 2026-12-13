@@ -1402,16 +1402,20 @@ addEventListener('drop',e=>{ if(!e.dataTransfer.files.length) return; e.preventD
    ===================================================================== */
 let BOOK=null, PG=0, ST=null, PDF=null, MODE=LS.get('mode','text'), ZH=LS.get('zh',false), saveT=null, pgT=null;
 const TR={}, TR_ERR={};   // 翻譯中的頁、翻譯失敗的原因
-// 文法模式有自己的螢光筆、筆記（ST.gmarks / ST.gnotes），跟一般模式分開：進文法模式時對調，存檔時一定照原本的位置存
-let GSW=false;
-function grSwap(on){ if(!ST||on===GSW) return; const m=ST.marks, n=ST.notes; ST.marks=ST.gmarks||{}; ST.notes=ST.gnotes||{}; ST.gmarks=m; ST.gnotes=n; GSW=on; }
-function stCanon(){ return GSW?Object.assign({},ST,{marks:ST.gmarks,notes:ST.gnotes,gmarks:ST.marks,gnotes:ST.notes}):ST; }
-function stNorm(s){ s=s||{}; s.marks=s.marks||{}; s.notes=s.notes||{}; s.gmarks=s.gmarks||{}; s.gnotes=s.gnotes||{}; s.pageNotes=s.pageNotes||{}; s.paraNotes=s.paraNotes||{}; s.zh=s.zh||{}; s.zhm=s.zhm||{}; return s; }
+// 文法模式（ST.gmarks…）、三讀（ST.tmarks…）各有自己的螢光筆、筆記，跟一般閱讀分開：進去時跟 ST.marks… 對調，存檔時一定照原本的位置存
+const MSETS={g:{marks:'gmarks',notes:'gnotes'},t:{marks:'tmarks',notes:'tnotes',paraNotes:'tparaNotes',pageNotes:'tpageNotes'}};
+let MSET='';      // 現在用哪一份：''（一般）、'g'（文法）、't'（三讀）
+function setFlip(s,m){ for(const [k,o] of Object.entries(MSETS[m]||{})){ const v=s[k]; s[k]=s[o]||{}; s[o]=v||{}; } return s; }
+function setUse(m){ if(!ST||m===MSET) return; noteClose(); askClose(); setFlip(ST,MSET); setFlip(ST,m); MSET=m; }
+function stCanon(){ return MSET?setFlip(Object.assign({},ST),MSET):ST; }
+// 三份螢光筆合起來看（這一段、這一頁有沒有標過）
+const allMarks=k=>[ST.marks,ST.gmarks,ST.tmarks].flatMap(M=>(M&&M[k])||[]);
+function stNorm(s){ s=s||{}; s.marks=s.marks||{}; s.notes=s.notes||{}; s.gmarks=s.gmarks||{}; s.gnotes=s.gnotes||{}; Object.values(MSETS.t).forEach(k=>s[k]=s[k]||{}); s.pageNotes=s.pageNotes||{}; s.paraNotes=s.paraNotes||{}; s.zh=s.zh||{}; s.zhm=s.zhm||{}; return s; }
 const newId=()=>'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 async function openBook(id){
   { const b=LIB.books.find(x=>x.id===id); if(IMPORTING[id]||(b&&impLive(b))) return toast('這本書還在匯入（抽出每一頁的文字），好了就可以開始讀',3500); if(b&&impDead(b)) return toast('這本書匯入到一半被中斷了：到「詳細資料」刪除後重新匯入',5000); }
   try{ BOOK=await api.get(`/api/books/${id}`); }catch(e){ return toast('打不開：'+esc(e.message)); }
-  GSW=false; triOff(); Object.keys(KINDS).forEach(k=>delete KINDS[k]); ST=stNorm(BOOK.state); BOOK.pages=BOOK.pages||[]; PDF=null; detectPaper();
+  MSET=''; triOff(); Object.keys(KINDS).forEach(k=>delete KINDS[k]); ST=stNorm(BOOK.state); BOOK.pages=BOOK.pages||[]; PDF=null; detectPaper();
   const n=nPages(); PG=Math.min(BOOK.meta.lastPage||0,Math.max(0,n-1));
   $('vLib').hidden=true; $('vRead').hidden=false; $('libTools').hidden=true; $('nav').hidden=true; $('rTitle').textContent=BOOK.meta.title; $('rTitle').title=BOOK.meta.title;
   $('pgN').textContent=n; $('pgIn').max=n; $('tocBtn').hidden=true; $('toc').hidden=true; $('allPane').hidden=true;
@@ -1466,7 +1470,7 @@ async function buildToc(ol){
 $('tocBtn').onclick=e=>{ e.stopPropagation(); $('toc').hidden=!$('toc').hidden; };
 $('toc').onclick=e=>{ const b=e.target.closest('[data-go]'); if(b){ $('toc').hidden=true; showPage(+b.dataset.go); } };
 document.addEventListener('click',e=>{ if(!e.target.closest('#toc,#tocBtn')) $('toc').hidden=true; });
-function closeBook(){ flushSave(); triOff(); clearTimeout(rdPollT); BOOK=null; ST=null; GSW=false; if(PDF){ PDF.destroy(); PDF=null; } hidePop(); $('allPane').hidden=true; $('vRead').hidden=true; $('vLib').hidden=false; $('libTools').hidden=false; $('nav').hidden=false; history.replaceState(null,'',location.pathname); loadLib(); }
+function closeBook(){ flushSave(); triOff(); clearTimeout(rdPollT); BOOK=null; ST=null; MSET=''; if(PDF){ PDF.destroy(); PDF=null; } hidePop(); $('allPane').hidden=true; $('vRead').hidden=true; $('vLib').hidden=false; $('libTools').hidden=false; $('nav').hidden=false; history.replaceState(null,'',location.pathname); loadLib(); }
 $('back').onclick=closeBook; $('home').onclick=()=>{ if(BOOK) closeBook(); setFilter('home'); };
 function nPages(){ return Math.max(BOOK.pages.length,BOOK.meta.pages||0); }
 function showPage(p,dir){
@@ -1850,7 +1854,7 @@ function gstatPage(){ const hd=`<div class="hd"><button type="button" class="ib"
     <div class="lab">最常答錯</div>${missed(L).length?`<div class="dmiss">${missed(L).map(o=>`<div><span lang="en">${esc(o.w)}</span><span class="note">錯 ${o.bad} / ${o.n}</span></div>`).join('')}</div>`:'<p class="note">都答對了！</p>'}`:''}<div style="margin-top:10px">${btn}</div></div>`;
   return `<div class="page dash">${hd}${tiles}${chart}<div class="dgrid3">${gpan}${wpan('v',V,false,qzBtn('v')||'<span class="note">我的字典還沒有單字</span>')}${wpan('p',P,true,qzBtn('p')||'<span class="note">還沒有收藏句子</span>')}</div></div>`; }
 function renderPara(t,M,rin,G,X){
-  const U=ulRanges(t), H=M.slice().sort((a,b)=>a[0]-b[0]), cut=new Set([0,t.length]), pap=BOOK&&BOOK.paper; if(rin) cut.add(rin);
+  const U=TRI()?[]:ulRanges(t), H=M.slice().sort((a,b)=>a[0]-b[0]), cut=new Set([0,t.length]), pap=BOOK&&BOOK.paper; if(rin) cut.add(rin);
   if(G) G.forEach(g=>{ cut.add(g.s); cut.add(g.e); });
   H.forEach(r=>{ cut.add(r[0]); cut.add(r[1]); }); U.forEach(u=>{ cut.add(u[0]); cut.add(u[1]); }); if(X) X.forEach(r=>{ cut.add(r[0]); cut.add(r[1]); });
   const B=[...cut].filter(x=>x>=0&&x<=t.length).sort((a,b)=>a-b); let h='';
@@ -1890,7 +1894,7 @@ function alignLater(p,ms){ clearTimeout(ALN_T[p]); ALN_T[p]=setTimeout(()=>align
 async function alignZh(p){
   if(!BOOK||!ZH||!ST.zh[p]||ALN[p]) return; const id=BOOK.meta.id, P=paras(p), Z=ST.zh[p], items=[], keys=[];
   P.forEach((t,i)=>{ if(!isTxt(t)) return; const k=mkey(p,i), M=ST.marks[k]||[], z=String(Z[i]||'').replace(/^\s*\[\d+\]\s*/,'');
-    const A=ST.zhm[k]; if(A){ const live=new Set(M.map(r=>r[0]+'-'+r[1])); Object.keys(A).forEach(g=>{ if(!live.has(g)) delete A[g]; }); if(!Object.keys(A).length) delete ST.zhm[k]; }   // 英文螢光筆改掉、清掉了：中文的也拿掉
+    const A=ST.zhm[k]; if(A){ const live=new Set(allMarks(k).map(r=>r[0]+'-'+r[1])); Object.keys(A).forEach(g=>{ if(!live.has(g)) delete A[g]; }); if(!Object.keys(A).length) delete ST.zhm[k]; }   // 英文螢光筆改掉、清掉了：中文的也拿掉
     if(!z.trim()) return;
     M.forEach(r=>{ const g=r[0]+'-'+r[1]; if((ST.zhm[k]||{})[g]!=null) return; const q=t.slice(r[0],r[1]).trim(); if(!q) return; items.push({en:t,q,zh:z}); keys.push([k,g]); }); });
   if(!items.length) return;
@@ -2013,7 +2017,7 @@ function pageRows(){      // 這一頁（PG）的段落、圖表
     : `<div class="r2 rc" data-i="0"><div class="L"><div class="notext">這本 PDF 是掃描圖片，抽不出文字。<br><button type="button" class="small" style="margin-top:10px" data-mode-go="pdf">看原始頁面</button></div></div></div>`;
   return P.map((t,i)=>!isTxt(t)?`<div class="r2 rc" data-fi="${i}"><div class="L">${figHtml(t,i)}</div></div>`:`<div class="r2 rc${merged[i]?' merged':''}" data-i="${i}"><div class="L"><div class="para${lead[i]?' haslead':''}${/^• /.test(t)?' li':''}${DIV?(isLabel(t)?' dvl':i===P.findIndex(x=>isTxt(x)&&!isLabel(x))?' dvt':' dvs'):''}${DIV&&i===0?' dv1':''}${!DIV&&isLabel(t)?' lbl':''}${kind[i].includes('hd')?' hd':''}${kind[i].includes('tl')?' tl':''}${kind[i].includes('meta')?' meta':''}${kind[i].includes('hd')&&(!isHead(t)||PAP)?' sub':''}${kind[i].includes('cap')?' cap':''}${kind[i].includes('sec')?' sec':''}${kind[i].includes('major')?' major':''}${kind[i].includes('ptitle')?' ptitle':''}${abs[i]?' abs':''}${rin[i]?' hasrin':''}${isRef(i)?' refs':''}" id="en${PG}_${i}">${lead[i]?`<span class="flab">${esc(lead[i].en)}</span>`:''}<div class="ptx${kind[i].includes('noind')||abs[i]||rin[i]?' noind':''}${grMarks(PG,i)?' gm':''}${TRI()===3&&(triS().t[mkey(PG,i)]||[]).length?' trg':''}${/[^\s]{26,}/.test(t)?' rag':''}" lang="en" data-k="${i}">${kind[i].includes('cap')&&!grMarks(PG,i)?shown(t,i).replace(/^((?:<[^>]+>)*)([A-Za-z])/,'$1<span class="dcap">$2</span>'):shown(t,i)}</div>${zhHtml(i,lead[i]&&lead[i].zh)}${triBox(i,t,kind[i])}</div></div></div>`).join(''); }
 function renderPage(){
-  grSwap(!!(GR&&MODE==='text'));      // 文法模式：換成文法模式自己的螢光筆、筆記
+  setUse(TRI()?'t':GR&&MODE==='text'?'g':'');      // 三讀、文法模式：換成它們自己的螢光筆、筆記
   const sh=$('sheet'), n=nPages(); TWO=twoOK(); PG=nearVis(PG,1);
   const V=visPages(), pos=Math.max(0,V.indexOf(PG)), bp=TWO?pos-(pos%2):pos; BASE=V[bp]; PG=BASE;
   const sides=[BASE].concat(TWO&&V[bp+1]!=null?[V[bp+1]]:[]);
@@ -2031,7 +2035,8 @@ function renderPage(){
   const ab=$('aiPgBtn'), bad=(BOOK.meta.ocrBad||[]).includes(PG); ab.hidden=!P.some(isTxt); ab.disabled=!!(used||aiBusy); ab.classList.toggle('warn',bad&&!used); ab.classList.toggle('busy',!!aiBusy);
   ab.title=used?'這一頁已經有螢光筆、筆記或翻譯，不能再用 AI 整理':aiBusy?'AI 整理中…':bad?'⚠ 這頁可能有辨識錯字：按一下用 AI 修正':'用 AI 整理這一頁（重新分段、修正 OCR 錯字）';
 }
-function pageUsed(p){ return Object.keys(ST.marks).some(k=>k.startsWith(p+':')&&ST.marks[k].length)||Object.keys(ST.paraNotes).some(k=>k.startsWith(p+':'))||!!ST.zh[p]||Object.values(ST.notes).some(x=>x.page===p); }
+function pageUsed(p){ const has=M=>Object.entries(M||{}).some(([k,v])=>k.startsWith(p+':')&&(Array.isArray(v)?v.length:v)), T=ST.tri||{};
+  return [ST.marks,ST.gmarks,ST.tmarks,ST.paraNotes,ST.tparaNotes,T.u,T.c,T.t].some(has)||!!ST.zh[p]||[ST.notes,ST.gnotes,ST.tnotes].some(N=>Object.values(N||{}).some(x=>x.page===p)); }
 const AIPG={}, AIPG_ERR={};
 async function aiPage(p){ const id=BOOK.meta.id; AIPG[p]=1; delete AIPG_ERR[p]; renderPage();
   try{ const j=await api.post(`/api/books/${id}/ai-page`,{page:p}); if(BOOK&&BOOK.meta.id===id){ BOOK.pages[p]=j.page; if(j.ocrBad) BOOK.meta.ocrBad=j.ocrBad; toast('這一頁整理好了'); } }
@@ -2638,7 +2643,9 @@ function notesPage(q){
       :`<div class="empty"><b>${q||NBOOK?'沒有符合的筆記':'還沒有筆記'}</b><span class="note">讀書時選取文字，按 ✎ 寫筆記，或按 💬 問 AI 再存成筆記，就會出現在這裡。</span></div>`}</div>`; }
 document.addEventListener('change',e=>{ if(e.target.id==='nbook'){ NBOOK=e.target.value; LS.set('nbook',NBOOK); renderLib(); } });
 async function openNoteFromList(el){ const bid=el.dataset.nopen, pg=+el.dataset.pg, i=+el.dataset.i, nid=el.dataset.nid||'';
-  await openBook(bid); if(!BOOK||BOOK.meta.id!==bid) return; setTimeout(()=>jumpTo(pg,i,nid),60); }
+  await openBook(bid); if(!BOOK||BOOK.meta.id!==bid) return;
+  if(MSET){ if(ST.tri&&ST.tri.on){ ST.tri.on=false; save(); } triApply(); GR=false; showPage(PG); }      // 這裡列的是一般閱讀的筆記：三讀、文法模式開著就先回到一般閱讀
+  setTimeout(()=>jumpTo(pg,i,nid),60); }
 document.addEventListener('click',e=>{ const c=e.target.closest('[data-nopen]'); if(c&&!getSelection().toString()) openNoteFromList(c); });
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-nopen]')) openNoteFromList(e.target); });
 

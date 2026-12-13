@@ -855,10 +855,13 @@ def save_pages(d, pages):
 def used_pages(state):
     """畫過螢光筆、寫過段落筆記、翻譯過的頁：段落不能再動，不然標記的位置會跑掉"""
     state = state or {}
-    u = {int(k.split(':')[0]) for k, v in (state.get('marks') or {}).items() if v}
-    u |= {int(k.split(':')[0]) for k, v in (state.get('paraNotes') or {}).items() if v}
-    u |= {int(k) for k, v in (state.get('zh') or {}).items() if v}
-    u |= {int(n.get('page')) for n in (state.get('notes') or {}).values() if isinstance(n, dict) and n.get('page') is not None}
+    tri = state.get('tri') if isinstance(state.get('tri'), dict) else {}
+    u = {int(k) for k, v in (state.get('zh') or {}).items() if v}
+    # 一般、文法模式（g…）、三讀（t…、tri）各自的標記都算
+    for M in [state.get(k) for k in ('marks', 'gmarks', 'tmarks', 'paraNotes', 'tparaNotes')] + [tri.get(k) for k in ('u', 'c', 't')]:
+        u |= {int(k.split(':')[0]) for k, v in (M or {}).items() if v}
+    for N in (state.get(k) for k in ('notes', 'gnotes', 'tnotes')):
+        u |= {int(n.get('page')) for n in (N or {}).values() if isinstance(n, dict) and n.get('page') is not None}
     return u
 
 

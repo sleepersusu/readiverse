@@ -594,44 +594,54 @@ def word_forms(w):
     return out[:8]
 
 
-def vocab_forms(k, force=False):
-    """收藏的字的詞性變化：存在收藏裡（舊的字第一次打開單字頁才補）"""
-    k = wkey(k)
-    v = next((x for x in vocab() if x['k'] == k), None)
-    if not v: raise ValueError('沒有這個字')
-    if v.get('forms') is not None and not force: return v['forms']
-    if k in FORM_BUSY:
-        for _ in range(90):
-            time.sleep(1)
-            if k not in FORM_BUSY: break
-        v = next((x for x in vocab() if x['k'] == k), None) or {}
-        if v.get('forms') is not None: return v['forms']
-    FORM_BUSY.add(k)
-    try:
-        f = word_forms(v['w']); vocab_update(k, forms=f); return f
-    finally:
-        FORM_BUSY.discard(k)
+# 還沒收藏的字先查過的同義詞、詞性變化（三讀的答案框）：存起來，之後加入字典直接帶進去，不用再問一次 AI
+def PREF(): return os.path.join(_get_lib(), '_單字預查.json')
 
 
-def vocab_syn(k, force=False):
-    """收藏的字的同義詞：存在這個字的收藏裡（舊的字第一次打開才補）"""
+def _pre_get(k):
+    with LOCK: return (_read(PREF(), {}) or {}).get(k) or {}
+
+
+def _vocab_extra(kind, busy, k, make, force=False, w=''):
+    """收藏的字存在收藏裡；還沒收藏的（有給 w）存在預查裡。同一個字同時只問一次 AI"""
     k = wkey(k)
-    v = next((x for x in vocab() if x['k'] == k), None)
-    if not v: raise ValueError('沒有這個字')
-    if v.get('syn') is not None and not force: return v['syn']
-    if k in SYN_BUSY:
+    saved = lambda: next((x for x in vocab() if x['k'] == k), None)
+    def have():
+        v = saved()
+        if v and v.get(kind) is not None: return v[kind]
+        x = _pre_get(k).get(kind)
+        if x is not None and v: vocab_update(k, **{kind: x})
+        return x
+    if not k or not (saved() or wkey(w)): raise ValueError('沒有這個字')
+    if not force:
+        x = have()
+        if x is not None: return x
+    if k in busy:
         for _ in range(90):
             time.sleep(1)
-            if k not in SYN_BUSY: break
-        v = next((x for x in vocab() if x['k'] == k), None) or {}
-        if v.get('syn') is not None: return v['syn']
-    SYN_BUSY.add(k)
+            if k not in busy: break
+        x = have()
+        if x is not None: return x
+    busy.add(k)
     try:
-        syn = synonyms(v['w'], v.get('ctx') or '')
-        vocab_update(k, syn=syn)
-        return syn
+        v = saved(); x = make(v)
+        if saved(): vocab_update(k, **{kind: x})
+        else:
+            with LOCK:
+                c = _read(PREF(), {}) or {}; c.setdefault(k, {})[kind] = x; _write(PREF(), c)
+        return x
     finally:
-        SYN_BUSY.discard(k)
+        busy.discard(k)
+
+
+def vocab_forms(k, force=False, w=''):
+    """詞性變化（舊的字第一次打開單字頁才補）"""
+    return _vocab_extra('forms', FORM_BUSY, k, lambda v: word_forms(v['w'] if v else w), force, w)
+
+
+def vocab_syn(k, force=False, w='', ctx=''):
+    """同義詞（舊的字第一次打開才補）"""
+    return _vocab_extra('syn', SYN_BUSY, k, lambda v: synonyms(v['w'], v.get('ctx') or '') if v else synonyms(w, ctx), force, w)
 
 
 def vocab_add(w, ctx='', title='', book='', page=None, src='reading'):

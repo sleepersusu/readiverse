@@ -821,8 +821,10 @@ mark.noted{--nb:color-mix(in srgb,var(--pink,var(--ink)) 55%,transparent)}
 .tu{text-decoration:underline dotted 1.5px;text-underline-offset:4px;text-decoration-color:var(--pink);cursor:pointer}
 #sheet .ptx.trg{line-height:calc(var(--fs) * 1.6 + 12px)!important}
 .tt{text-decoration:underline 1px;text-decoration-color:var(--pmuted);text-underline-offset:4px;cursor:pointer}
-.tt.ts{position:relative}
-.tt.ts::before{content:attr(data-t);position:absolute;left:0;top:-13px;font:400 10.5px/1 var(--f-zh);color:var(--pmuted);white-space:nowrap;text-indent:0;letter-spacing:0;pointer-events:none}
+.tu.an{text-decoration-style:solid;text-decoration-thickness:1px;text-decoration-color:var(--pmuted)}
+.tu.in{text-decoration-style:solid;text-decoration-thickness:2px;text-decoration-color:var(--vw)}
+.ts{position:relative}
+.ts::before{content:attr(data-t);position:absolute;left:var(--tx,0);top:-13px;max-width:var(--tw,none);overflow:hidden;text-overflow:ellipsis;font:400 10.5px/1 var(--f-zh);color:var(--pmuted);white-space:nowrap;text-indent:0;letter-spacing:0;pointer-events:none}
 .trib{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;font-family:var(--f-zh);font-size:calc(var(--fs) - 4px);margin:8px 0 6px;color:var(--pmuted);text-indent:0}
 .trib textarea{width:100%;box-sizing:border-box;font:inherit;font-size:calc(var(--fs) - 3px);color:var(--pink);background:transparent;border:1px solid var(--pline);border-radius:6px;padding:6px 9px;resize:none;min-height:38px;line-height:1.6}
 .trib textarea:focus{outline:none;border-color:var(--pmuted)}
@@ -839,12 +841,13 @@ mark.noted{--nb:color-mix(in srgb,var(--pink,var(--ink)) 55%,transparent)}
 .trib .lk:hover,.triend .lk:hover{color:var(--pink)}
 .triend{font-family:var(--f-zh);font-size:13px;color:var(--pmuted);border-top:1px solid var(--pline);padding-top:10px;margin-top:14px;text-indent:0}
 .triend .go{all:unset;cursor:pointer;color:var(--pink);text-decoration:underline;text-underline-offset:3px;margin-left:10px}
-.triend table{width:100%;border-collapse:collapse;margin:8px 0 6px;font-size:13px}
-.triend td{padding:6px 8px 6px 0;border-bottom:1px solid var(--pline);vertical-align:top;color:var(--pmuted)}
-.triend td:first-child{font-family:var(--f-read);font-size:15px;color:var(--pink);white-space:nowrap}
-.triend td.ok{color:var(--pink);width:1.2em}
-.triend td:nth-child(2){min-width:7.5em}.triend td:last-child{white-space:nowrap;width:1%}.triend .lk{white-space:nowrap}
-.triend small{display:block;font-size:12px}
+#sheet .tu.ts::before{font-size:12px;top:-14px;line-height:1.2}
+.trans .here{border-bottom:1px solid var(--line);padding-bottom:10px}
+.trans .mean{font-family:var(--f-zh);font-size:16px;line-height:1.6}.trans .ln{font-size:13px;color:var(--muted);line-height:1.6}
+.trans .gs{display:flex;gap:12px;align-items:baseline;margin-top:2px;line-height:1.6}.trans .gs span{min-width:0}.trans .gs b{white-space:nowrap;font-weight:600}.trans .gs .ok{color:var(--vw)}.trans .gs .no{color:var(--bad)}
+.trans .tft{position:sticky;bottom:-14px;margin:0 -16px -14px;padding:10px 16px 12px;background:var(--surface);border-top:1px solid var(--line);font-size:13px;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.trans .tft span{flex:1;color:var(--vw)}
+.triend .small{margin-left:10px}
 .trig{width:auto!important;min-width:240px;max-width:320px;padding:10px 12px!important;font-family:var(--f-zh);font-size:13px}
 .trig .w{font-family:var(--f-read);font-size:15px;margin-bottom:6px}
 .trig input{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}
@@ -2015,7 +2018,7 @@ function pageRows(){      // 這一頁（PG）的段落、圖表
   if(!P.length) return BOOK.meta.hasText
     ? `<div class="r2 rc blankpg" data-i="0"><div class="L"><button type="button" class="linkbtn" data-mode-go="pdf" title="這一頁沒有文字（原書的空白頁或整頁圖）">看原始頁面</button></div></div>`      // 原書的空白頁：就是空白的一頁
     : `<div class="r2 rc" data-i="0"><div class="L"><div class="notext">這本 PDF 是掃描圖片，抽不出文字。<br><button type="button" class="small" style="margin-top:10px" data-mode-go="pdf">看原始頁面</button></div></div></div>`;
-  return P.map((t,i)=>!isTxt(t)?`<div class="r2 rc" data-fi="${i}"><div class="L">${figHtml(t,i)}</div></div>`:`<div class="r2 rc${merged[i]?' merged':''}" data-i="${i}"><div class="L"><div class="para${lead[i]?' haslead':''}${/^• /.test(t)?' li':''}${DIV?(isLabel(t)?' dvl':i===P.findIndex(x=>isTxt(x)&&!isLabel(x))?' dvt':' dvs'):''}${DIV&&i===0?' dv1':''}${!DIV&&isLabel(t)?' lbl':''}${kind[i].includes('hd')?' hd':''}${kind[i].includes('tl')?' tl':''}${kind[i].includes('meta')?' meta':''}${kind[i].includes('hd')&&(!isHead(t)||PAP)?' sub':''}${kind[i].includes('cap')?' cap':''}${kind[i].includes('sec')?' sec':''}${kind[i].includes('major')?' major':''}${kind[i].includes('ptitle')?' ptitle':''}${abs[i]?' abs':''}${rin[i]?' hasrin':''}${isRef(i)?' refs':''}" id="en${PG}_${i}">${lead[i]?`<span class="flab">${esc(lead[i].en)}</span>`:''}<div class="ptx${kind[i].includes('noind')||abs[i]||rin[i]?' noind':''}${grMarks(PG,i)?' gm':''}${TRI()===3&&(triS().t[mkey(PG,i)]||[]).length?' trg':''}${/[^\s]{26,}/.test(t)?' rag':''}" lang="en" data-k="${i}">${kind[i].includes('cap')&&!grMarks(PG,i)?shown(t,i).replace(/^((?:<[^>]+>)*)([A-Za-z])/,'$1<span class="dcap">$2</span>'):shown(t,i)}</div>${zhHtml(i,lead[i]&&lead[i].zh)}${triBox(i,t,kind[i])}</div></div></div>`).join(''); }
+  return P.map((t,i)=>!isTxt(t)?`<div class="r2 rc" data-fi="${i}"><div class="L">${figHtml(t,i)}</div></div>`:`<div class="r2 rc${merged[i]?' merged':''}" data-i="${i}"><div class="L"><div class="para${lead[i]?' haslead':''}${/^• /.test(t)?' li':''}${DIV?(isLabel(t)?' dvl':i===P.findIndex(x=>isTxt(x)&&!isLabel(x))?' dvt':' dvs'):''}${DIV&&i===0?' dv1':''}${!DIV&&isLabel(t)?' lbl':''}${kind[i].includes('hd')?' hd':''}${kind[i].includes('tl')?' tl':''}${kind[i].includes('meta')?' meta':''}${kind[i].includes('hd')&&(!isHead(t)||PAP)?' sub':''}${kind[i].includes('cap')?' cap':''}${kind[i].includes('sec')?' sec':''}${kind[i].includes('major')?' major':''}${kind[i].includes('ptitle')?' ptitle':''}${abs[i]?' abs':''}${rin[i]?' hasrin':''}${isRef(i)?' refs':''}" id="en${PG}_${i}">${lead[i]?`<span class="flab">${esc(lead[i].en)}</span>`:''}<div class="ptx${kind[i].includes('noind')||abs[i]||rin[i]?' noind':''}${grMarks(PG,i)?' gm':''}${(TRI()===3?(triS().t[mkey(PG,i)]||[]).length:TRI()===1&&(triS().u[mkey(PG,i)]||[]).some(triAns))?' trg':''}${/[^\s]{26,}/.test(t)?' rag':''}" lang="en" data-k="${i}">${kind[i].includes('cap')&&!grMarks(PG,i)?shown(t,i).replace(/^((?:<[^>]+>)*)([A-Za-z])/,'$1<span class="dcap">$2</span>'):shown(t,i)}</div>${zhHtml(i,lead[i]&&lead[i].zh)}${triBox(i,t,kind[i])}</div></div></div>`).join(''); }
 function renderPage(){
   setUse(TRI()?'t':GR&&MODE==='text'?'g':'');      // 三讀、文法模式：換成它們自己的螢光筆、筆記
   const sh=$('sheet'), n=nPages(); TWO=twoOK(); PG=nearVis(PG,1);
@@ -2080,7 +2083,7 @@ function showTwo(){
   const L=sp.getBoundingClientRect().left, rows=[...sp.querySelectorAll('.rc')].filter(r=>{ const x=r.getBoundingClientRect().left; return x>=L-5&&x<L+sp.clientWidth; });
   SUBG=[rows.map(r=>({r,off:0,h:r.offsetHeight}))];
   const fo=sh.querySelector('.folio'); if(fo) fo.innerHTML=`— ${PG+1}${last!==PG?'・'+(last+1):''} —${SUBN>1?`<span class="pgsub">${SUB+1}/${SUBN}</span>`:''}<span class="pgpct">${Math.round((last+1)/Math.max(1,n)*100)}%</span>`;
-  rs_scrollTop0(); grLayout(); if(BOOK) savePos(); }
+  rs_scrollTop0(); grLayout(); triFit(); if(BOOK) savePos(); }
 function rs_scrollTop0(){ const rs=$('rs'); rs.classList.remove('tall'); rs.scrollTop=0; }
 function paginate(keep){
   // 把這一頁的段落分成好幾個畫面。keep＝要放在畫面最上面的那一段（放大縮小字、換視窗大小時，正在讀的那段不會跑掉）
@@ -2154,7 +2157,7 @@ function showSub(){
   $('prev').disabled=first; $('next').disabled=last;
   const fo=sh.querySelector('.folio'); if(fo) fo.innerHTML=`— ${PG+1} —${SUBN>1?`<span class="pgsub">${SUB+1}/${SUBN}</span>`:''}<span class="pgpct">${Math.round((PG+1)/Math.max(1,n)*100)}%</span>`;
   const r=firstShown(); if(r&&BOOK) ANCHOR={book:BOOK.meta.id,pg:PG,i:r.dataset.i||r.dataset.fi};
-  grLayout(); if(BOOK) savePos(); }
+  grLayout(); triFit(); if(BOOK) savePos(); }
 function firstShown(){ const u=SUBG[SUB]&&SUBG[SUB][0]; return u&&(u.r||u); }
 let WHEEL={acc:0,lock:0,last:0};
 $('rs').addEventListener('wheel',e=>{
@@ -2362,12 +2365,13 @@ function sheetClick(e){
   const zm=t.closest('[data-zoom]'); if(zm){ const d=$('dlg'); d.innerHTML=`<img src="${zm.dataset.zoom}" alt="" style="max-width:100%;display:block;margin:0 auto">${zm.alt?`<p class="note" style="text-align:center">${esc(zm.alt)}</p>`:''}<div class="row" style="justify-content:flex-end"><button type="button" onclick="this.closest('dialog').close()">關閉</button></div>`; d.style.width='min(980px,calc(100vw - 32px))'; d.showModal(); d.addEventListener('close',()=>d.style.width='',{once:true}); return; }
   if(t.closest('[data-retr]')){ delete TR_ERR[PG]; ensureZh(PG).catch(()=>{}); return; }
   if(t.closest('[data-grretry]')){ Object.keys(GRE).forEach(k=>delete GRE[k]); return renderPage(); }
-  { const b=t.closest('[data-trans]'); if(b) return triAnswer(+b.dataset.trans); }
+  if(t.closest('[data-trans]')) return triAnswer();
+  if(t.closest('[data-trwalk]')){ const x=triItems(visPages()).find(x=>x.ans); if(x) triShow(x.p,x.i,x.r); return; }
   { const b=t.closest('[data-trcmp]'); if(b) return triCompare(+b.dataset.trcmp); }
   { const b=t.closest('[data-tredit]'); if(b){ const c=triS().c[mkey(PG,+b.dataset.tredit)]; if(c) c.r=null; save(); renderPage(); const ta=document.querySelector(`#sheet [data-side="${PG}"] [data-trm="${b.dataset.tredit}"]`); if(ta){ ta.focus(); autoGrow(ta); } return; } }
   { const b=t.closest('[data-trsave]'); if(b) return triSaveWord(b.dataset.trsave,b.dataset.trpg!=null?+b.dataset.trpg:PG,+b.dataset.trctx); }
   if(TRI()===1&&t.closest('.ptx')){ const sl=getSelection(); if(sl&&!sl.isCollapsed) return;
-    const u=t.closest('.tu[data-tri]'); if(u) return triGuess(PG,+u.closest('.ptx').dataset.k,+u.dataset.tri,u.getBoundingClientRect());
+    const u=t.closest('.tu[data-tri]'); if(u){ const i=+u.closest('.ptx').dataset.k, r=(triS().u[mkey(PG,i)]||[]).find(r=>r[0]===+u.dataset.tri), rc=u.getClientRects()[0]||u.getBoundingClientRect(); return r&&triAns(r)?triAnsCard(PG,i,r,rc):triGuess(PG,i,+u.dataset.tri,rc); }
     const rg=triWordAt(e); if(!rg) return; const segs=selSegs(rg); if(segs.length===1) triMark(segs[0],rg.getBoundingClientRect()); return; }
   if(TRI()===3){ const u=t.closest('.tt[data-tri]'); if(u){ const sl=getSelection(); if(!sl||sl.isCollapsed){ const i=+u.closest('.ptx').dataset.k, r=(triS().t[mkey(PG,i)]||[]).find(r=>r[0]===+u.dataset.tri); if(r){ const rc=u.getBoundingClientRect(); return showPop(rc.left+rc.width/2,rc.top,{segs:[[i,r[0],r[1]]],quote:paras(PG)[i].slice(r[0],r[1]),existing:null,hasMark:false,pg:PG}); } } } }
   if(GR){ const gl=t.closest('.gl,.gb'); if(gl){ const sl=getSelection(); if(!sl||sl.isCollapsed) return grCard(gl); } }
@@ -2412,7 +2416,7 @@ $('sheet').addEventListener('mouseleave',()=>document.querySelectorAll('#sheet .
 
 /* ---------- 三讀：同一篇讀三遍 ----------
    ST.tri = {on, pass:1|2|3, u:{"頁:段":[[起,迄,你猜,答案]]}, c:{"頁:段":{mine, r}}, t:{"頁:段":[[起,迄,標記]]}}
-   第一遍：不看中文、不查字典，不確定的字點一下、自己猜；讀完才對答案（一次問 AI，結果存起來）
+   第一遍：不看中文、不查字典，不確定的字點一下、自己猜；整篇最後按「送出」（一次問 AI，結果存起來），跳回文章，意思寫在字的上面，點字打開完整的字典卡片，可以加入字典
    第二遍：每段先用中文寫你的理解，按「對照」才打開中文，AI 說一樣／大致／誤會，哪裡誤會、哪個片語造成的
    第三遍：選起字詞標「又忘了／不懂／片語／被動／固定用法」，同時收進我的字典或句子收藏 */
 const TRI_TAGS=['又忘了','不懂','片語','被動','固定用法'], TRI_LV={same:'一樣',close:'大致',wrong:'誤會'};
@@ -2426,8 +2430,23 @@ function triApply(){ const p=TRI();
 function triOff(){ if(TRIV){ GR=TRIV.gr; ZH=TRIV.zh; TRIV=null; } }
 function triSteps(){ const p=TRI(); if(!p) return ''; const N=['第一遍','第二遍','第三遍'];
   return `<span class="tristeps" role="group" aria-label="三讀">${N.map((t,k)=>`<button type="button" data-trgo="${k+1}" class="${k+1===p?'cur':k+1<p?'dn':''}"${k+1===p?' aria-current="step"':''}>${k+1<p?'✓ ':''}${t}</button>`).join('<i></i>')}</span>`; }
+// 這個字的答案（改了猜的內容就不算，要重新送出）；短短的意思放在字的上面；在不在字典裡
+const triAns=r=>r[3]&&r[3].g===(r[2]||'')?r[3]:null;
+const triShort=z=>{ z=String(z||'').trim(); if(z.length>8) z=z.split(/[、，,；;（(／/]/)[0].trim()||z; return z.length>8?z.slice(0,8)+'…':z; };
+const triKey=w=>String(w||'').normalize('NFKC').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9' -]/g,'').replace(/\s+/g,' ').trim(), triWordy=w=>/^[A-Za-z][A-Za-z'’\-]*( [A-Za-z][A-Za-z'’\-]*){0,3}$/.test(w);
+const triInDic=(w,a)=>{ const k=triKey(w); return triWordy(w)?(VLIST||[]).some(v=>v.k===k):!!(a&&a.d==='y')||(PLIST||[]).some(x=>String(x.text||'').toLowerCase().trim()===k); };
+const TRV={};      // 還沒收藏、但在三讀裡查過的字
+// 字上面的小字：不要互相蓋住、不要超出這一欄（先往左移，還是放不下才縮短）
+let TRCV=null;
+function triFit(){ if(!TRI()) return; const L=[...document.querySelectorAll('#sheet .ts[data-t]')].map(el=>{ const c=el.getClientRects()[0]; return c&&c.width?{el,c}:null; }).filter(Boolean); if(!L.length) return;
+  TRCV=TRCV||document.createElement('canvas').getContext('2d'); let prev=null;
+  L.forEach((o,k)=>{ const st=getComputedStyle(o.el,'::before'); TRCV.font=`${st.fontSize} ${st.fontFamily}`; const w=Math.ceil(TRCV.measureText(o.el.dataset.t).width)+2, x=o.c.left;
+    const col=[...o.el.closest('.ptx').getClientRects()].find(q=>x>=q.left-2&&x<=q.right+2)||o.el.closest('.ptx').getBoundingClientRect(), nx=L[k+1], same=(a,b)=>b&&Math.abs(a.top-b.top)<8&&a.left<b.left;
+    const R=Math.min(col.right,nx&&same(o.c,nx.c)?nx.c.left-5:1e9), Lf=Math.max(col.left,prev&&same(prev.c,o.c)?prev.end+5:-1e9);
+    const sh=Math.max(0,Math.min(x+w-R,x-Lf)), room=R-(x-sh); o.el.style.setProperty('--tx',-sh+'px'); if(w>room) o.el.style.setProperty('--tw',Math.max(14,room)+'px'); else o.el.style.removeProperty('--tw');
+    prev={c:o.c,end:x-sh+Math.min(w,room)}; }); }
 function triMarks(p,i){ const P=TRI(); if(!P||P===2) return null; const T=triS(), k=mkey(p,i);
-  if(P===1) return (T.u[k]||[]).map(r=>[r[0],r[1],'tu','']);
+  if(P===1){ const t=paras(p)[i]||''; return (T.u[k]||[]).map(r=>{ const a=triAns(r); return [r[0],r[1],a?'tu an'+(triInDic(t.slice(r[0],r[1]),a)?' in':''):'tu',a?(a.ok===true?'✓ ':a.ok===false?'✗ ':'')+triShort(a.zh):'']; }); }
   return (T.t[k]||[]).map(r=>[r[0],r[1],'tt',r[2]]); }
 // 第二遍：哪些段落要寫（標題、作者日期、很短的不用）
 const triBody=(t,kind)=>{ if(/hd|meta|tl/.test(kind||'')) return false; const W=String(t).trim().split(/\s+/); if(W.length<8) return false;
@@ -2447,26 +2466,42 @@ function triBox(i,t,kind){ if(TRI()!==2||!triBody(t,kind)) return ''; const T=tr
 // 一頁最後一行：這頁（最後一頁是整篇）的進度、答案、下一遍
 function triEnd(p){ const P=TRI(); if(!P) return ''; const V=visPages(), last=p===V[V.length-1], T=triS();
   const scope=last?V:[p], wrap=h=>`<div class="r2 rc trirow"><div class="L"><div class="triend">${h}</div></div></div>`;
-  if(P===1){ const L=triItems(scope), done=L.filter(x=>x.ans), next=last?`<button type="button" class="go" data-trgo="2">開始第二遍</button>`:'';
-    if(!L.length) return wrap(`${last?'這篇':'這頁'}沒有不確定的字${next}`);
-    if(TRB['g'+p]) return wrap(`<span class="spin"></span>對答案中…`);
-    const head=`${last?'這篇':'這頁'} ${L.length} 個不確定的字`;
-    if(done.length<L.length) return wrap(`${head}<button type="button" class="go" data-trans="${p}">${done.length?'還有 '+(L.length-done.length)+' 個，看答案':'讀完了，看答案'}</button>${TRE['g'+p]?` <span class="err">${esc(TRE['g'+p])}</span>`:''}${done.length?'':next}`);
-    return wrap(`${head}<table>${L.map(x=>`<tr><td>${esc(x.w)}</td><td>你猜：${x.g?esc(x.g):'—'}</td><td>其實：${esc(x.ans.zh||'')}${x.ans.note?`<small>${esc(x.ans.note)}</small>`:''}</td><td class="ok">${x.ans.ok===true?'✓':x.ans.ok===false?'✗':''}</td><td><button type="button" class="lk" data-trsave="${esc(x.w)}" data-trpg="${x.p}" data-trctx="${x.i}">收進字典</button></td></tr>`).join('')}</table>${next}`); }
+  if(P===1){ if(!last) return '';      // 中間的頁什麼都不放，整篇最後才有「送出」
+    const L=triItems(V), done=L.filter(x=>x.ans), next=`<button type="button" class="go" data-trgo="2">開始第二遍</button>`;
+    if(!L.length) return wrap(`這篇沒有不確定的字${next}`);
+    if(TRB.g) return wrap(`<span class="spin"></span>對答案中…`);
+    if(done.length<L.length) return wrap(`${done.length?`又標了 ${L.length-done.length} 個不確定的字`:`這篇標了 ${L.length} 個不確定的字`}<button type="button" class="small primary" data-trans>送出，看意思</button>${TRE.g?` <span class="err">${esc(TRE.g)}</span>`:''}`);
+    const g=L.filter(x=>x.g).length, ok=L.filter(x=>x.ans.ok===true).length;
+    return wrap(`這篇 ${L.length} 個不確定的字${g?`，猜了 ${g} 個、猜對 ${ok} 個`:''}<button type="button" class="go" data-trwalk>回文章看意思</button>${next}`); }
   if(P===2){ let n=0,a=0; const lv={same:0,close:0,wrong:0};
     scope.forEach(q=>{ const A=paras(q), kd=KINDS[q]||withPg(q,()=>pageKinds()); A.forEach((t,i)=>{ if(!isTxt(t)||!triBody(t,kd[i])) return; n++; const r=(T.c[mkey(q,i)]||{}).r; if(r){ a++; lv[r.level]=(lv[r.level]||0)+1; } }); });
     return wrap(`${last?'這篇':'這頁'}已對照 ${a} / ${n} 段　一樣 ${lv.same}　大致 ${lv.close}　誤會 ${lv.wrong}${last?`<button type="button" class="go" data-trgo="3">開始第三遍</button>`:''}`); }
   let n=0; scope.forEach(q=>paras(q).forEach((t,i)=>{ n+=(T.t[mkey(q,i)]||[]).length; }));
   return wrap(`${last?'這篇':'這頁'}標了 ${n} 處${n?'，也收進了我的字典和句子收藏':''}${last?`<button type="button" class="go" data-trdone>完成三讀</button>`:''}`); }
-function triItems(pages){ const T=triS(), out=[]; pages.forEach(p=>paras(p).forEach((t,i)=>{ if(!isTxt(t)) return; (T.u[mkey(p,i)]||[]).forEach(r=>{ const w=t.slice(r[0],r[1]).trim(); out.push({p,i,r,w,g:r[2]||'',sent:sentenceAt(t,r[0]),ans:r[3]&&r[3].g===(r[2]||'')?r[3]:null}); }); })); return out; }
+function triItems(pages){ const T=triS(), out=[]; pages.forEach(p=>paras(p).forEach((t,i)=>{ if(!isTxt(t)) return; (T.u[mkey(p,i)]||[]).forEach(r=>{ const w=t.slice(r[0],r[1]).trim(); out.push({p,i,r,w,g:r[2]||'',sent:sentenceAt(t,r[0]),ans:triAns(r)}); }); })); return out; }
 // 這一頁每一段是什麼（標題、作者日期…）：跟 pageRows 判斷的一樣（簡化版）
 function pageKinds(){ const P=paras(PG); return P.map((t,i)=>!isTxt(t)?'':isHead(t)||isLabel(t)?'hd':/^(By|Published|Updated)\b/.test(t.trim())&&t.length<140?'meta':''); }
-async function triAnswer(p){ const V=visPages(), scope=p===V[V.length-1]?V:[p], L=triItems(scope).filter(x=>!x.ans); if(!L.length) return renderPage();
-  const id=BOOK.meta.id; TRB['g'+p]=1; delete TRE['g'+p]; renderPage();
+async function triAnswer(){ const L=triItems(visPages()).filter(x=>!x.ans); if(!L.length||TRB.g) return;
+  const id=BOOK.meta.id; let ok=false; TRB.g=1; delete TRE.g; renderPage();
   try{ for(let k=0;k<L.length;k+=40){ const C=L.slice(k,k+40), j=await api.post('/api/tri/guess',{items:C.map(x=>({w:x.w,sent:x.sent,g:x.g}))}); if(!BOOK||BOOK.meta.id!==id) return;
-      C.forEach((x,n)=>{ const a=(j.items||[])[n]; if(a) x.r[3]={zh:a.zh,ok:a.ok,note:a.note||'',g:x.g}; }); }
-    save(); }
-  catch(e){ TRE['g'+p]='對答案失敗：'+e.message; } finally{ delete TRB['g'+p]; if(BOOK&&BOOK.meta.id===id) renderPage(); } }
+      C.forEach((x,n)=>{ const a=(j.items||[])[n]; if(a) x.r[3]={zh:a.zh,ok:a.ok,note:a.note||'',g:x.g}; }); save(); }
+    ok=true; }
+  catch(e){ if(BOOK&&BOOK.meta.id===id) TRE.g='對答案失敗：'+e.message; }
+  finally{ delete TRB.g; if(BOOK&&BOOK.meta.id===id){ renderPage(); if(ok&&TRI()===1) { triShow(L[0].p,L[0].i,L[0].r); toast('意思寫在字的上面，點一下字看完整解釋、加入字典',5000); } } } }
+// 翻到這個字所在的頁、所在的畫面
+function triShow(p,i,r){ hideCard(); hidePop(); const find=()=>document.querySelector(`#sheet [data-side="${p}"] .ptx[data-k="${i}"] .tu[data-tri="${r[0]}"]`);
+  if(!find()){ SUB=0; ANCHOR=null; showPage(p,0); } else renderPage();
+  const seen=()=>{ const el=find(), c=el&&el.getClientRects()[0]; if(!c||!c.width) return null; const b=(TWO?document.querySelector('#sheet .spread.two'):el.closest('.rc')).getBoundingClientRect(), y=c.top+c.height/2; return c.left>=b.left-3&&c.left<b.right&&y>=b.top&&y<=b.bottom?c:null; };
+  let c=seen(); for(let k=0;!c&&k<SUBN;k++){ SUB=k; TWO?showTwo():showSub(); c=seen(); } }
+// 點答過的字：跟查字典一樣的完整卡片，上面是這一句的意思、你猜的對不對，下面是加入字典／關閉
+function triAnsCard(p,i,r,rc){ const a=triAns(r); if(!a) return;
+  const w=paras(p)[i].slice(r[0],r[1]).trim(), inD=triInDic(w,a), key=triKey(w), wordy=triWordy(w), ctx=sentenceAt(paras(p)[i],r[0]), where=wordy?'字典':'句子收藏';
+  const v0=inD&&wordy&&(VLIST||[]).find(x=>x.k===key), V=v0||(TRV[key]=Object.assign(TRV[key]||{w,k:key},{un:1,ctx},wordy?{}:{m:a.zh,nolook:1})); if(v0) v0._ctx=ctx;
+  const top=`<div class="here"><div class="lab">在這一句的意思</div><div class="mean">${esc(a.zh||'')}</div>
+    <div class="gs"><span>你猜：${r[2]?esc(r[2]):'（沒有寫）'}</span>${a.ok===true?'<b class="ok">✓ 猜對了</b>':a.ok===false?'<b class="no">✗ 不對</b>':''}</div>${a.note?`<div class="ln">${esc(a.note)}</div>`:''}</div>`;
+  const foot=`<div class="tft">${inD?`<span>已經在我的${where}裡 ${wordy?'◆':'✦'}</span>`:`<button type="button" class="small primary" data-tra="y">加入${where}</button>`}<button type="button" class="small" data-tra="x">關閉</button></div>`;
+  $('toast').hidden=true; vwCard(V,rc,false,{top,foot,on:e=>{ const b=e.target.closest('[data-tra]'); if(!b) return; hideCard();
+    if(b.dataset.tra==='y'){ a.d='y'; save(); withPg(p,()=>triSaveWord(w,p,i,r[0])); renderPage(); } }}); }
 async function triCompare(i){ const T=triS(), k=mkey(PG,i), c=T.c[k]||{}, en=paras(PG)[i], pg=PG;
   if(!String(c.mine||'').trim()){ TRE[k]='先寫下你的理解'; return renderPage(); }
   const id=BOOK.meta.id, zh=ST.zh[pg]?String(ST.zh[pg][i]||'').replace(/^\s*\[\d+\]\s*/,'').trim():'';
@@ -2479,7 +2514,7 @@ function triWordAt(e){ let node,off; if(document.caretRangeFromPoint){ const r=d
   if(!node||node.nodeType!==3) return null; const s=node.data, W=/[A-Za-z0-9'’\-]/; let a=off, b=off;
   while(a>0&&W.test(s[a-1])) a--; while(b<s.length&&W.test(s[b])) b++; while(a<b&&/['’\-]/.test(s[a])) a++; while(b>a&&/['’\-]/.test(s[b-1])) b--;
   if(b<=a||!/[A-Za-z]/.test(s.slice(a,b))) return null; const rg=document.createRange(); rg.setStart(node,a); rg.setEnd(node,b); return rg; }
-function triMark(seg,rc){ const [i,s0,e0]=seg, [s,e]=trimWs(i,s0,e0); if(e<=s) return; const T=triS(), k=mkey(PG,i), L=(T.u[k]||[]).filter(r=>r[1]<=s||r[0]>=e);
+function triMark(seg,rc){ const [i,s0,e0]=seg, [s,e]=trimWs(i,s0,e0); if(e<=s||!/[A-Za-z]/.test(paras(PG)[i].slice(s,e))) return; const T=triS(), k=mkey(PG,i), L=(T.u[k]||[]).filter(r=>r[1]<=s||r[0]>=e);
   const w=paras(PG)[i].slice(s,e); if(w.split(/\s+/).length>8) return toast('一次標一個字或一個片語就好');
   L.push([s,e,'',null]); L.sort((a,b)=>a[0]-b[0]); T.u[k]=L; save(); renderPage(); triGuess(PG,i,s,rc); }
 function triGuess(p,i,s,rc){ hideCard(); const T=triS(), k=mkey(p,i), r=(T.u[k]||[]).find(x=>x[0]===s); if(!r) return;
@@ -2497,9 +2532,9 @@ function triTag(segs,tag){ const T=triS(); let one='';
   const sctx=sentenceAt(paras(PG)[segs[0][0]],segs[0][1]);
   if(/^[A-Za-z][A-Za-z'’\-]*( [A-Za-z][A-Za-z'’\-]*){0,3}$/.test(one)) saveWord(one,sctx); else if(one.split(/\s+/).length>=2) savePhrase(one,sctx,true); }
 function triTagAt(segs){ const T=triS(); const [i,s,e]=segs[0]; const r=(T.t[mkey(PG,i)]||[]).find(r=>r[0]<e&&r[1]>s); return r?r[2]:''; }
-function triSaveWord(w,p,i){ const t=paras(p)[i]||'', ctx=sentenceAt(t,0,w); if(/^[A-Za-z][A-Za-z'’\-]*( [A-Za-z][A-Za-z'’\-]*){0,3}$/.test(w)) saveWord(w,ctx); else savePhrase(w,ctx,true); }
+function triSaveWord(w,p,i,at){ const t=paras(p)[i]||'', ctx=at!=null?sentenceAt(t,at):sentenceAt(t,0,w); if(/^[A-Za-z][A-Za-z'’\-]*( [A-Za-z][A-Za-z'’\-]*){0,3}$/.test(w)) saveWord(w,ctx); else savePhrase(w,ctx,true); }
 $('triBtn').onclick=()=>{ if(!BOOK) return; const T=triS(); T.on=!T.on; if(T.on&&MODE!=='text'){ MODE='text'; LS.set('mode',MODE); } save(); hideCard(); hidePop(); grUnhover();
-  if(T.on) toast(['第一遍：不看中文，不確定的字點一下，先自己猜','第二遍：每段先寫你的理解，再按「對照」','第三遍：選起字詞，標出又忘了、不懂、片語、被動、固定用法'][T.pass-1],4000); showPage(PG); };
+  if(T.on) toast(['第一遍：不看中文，不確定的字點一下，先自己猜；讀到最後再送出','第二遍：每段先寫你的理解，再按「對照」','第三遍：選起字詞，標出又忘了、不懂、片語、被動、固定用法'][T.pass-1],4000); showPage(PG); };
 
 /* ---------- 存檔 ---------- */
 function save(){ clearTimeout(saveT); saveT=setTimeout(flushSave,500); }
@@ -2606,7 +2641,7 @@ function buildMarks(){      // 用手上的單字、句型清單重畫底線
   VOCRE=ws.length?new RegExp("(?<![A-Za-z-])(?<![A-Za-z]['’])("+ws.map(w=>e2(w).replace(/ /g,'\\s+')).join('|')+")(?:s|es|d|ed|ing|ly)?(?![A-Za-z-])(?!['’][A-Za-z])",'gi'):null;
   PHRM=PLIST.filter(x=>x.status==='done').map(x=>({x,re:phrRegex(x.key)||(String(x.text||'').split(/\s+/).length<=6?phrRegex(x.text):null)})).filter(o=>o.re);
   colCounts();
-  if(BOOK&&MODE==='text'&&!$('vRead').hidden) renderPage();
+  if(BOOK&&MODE==='text'&&!$('vRead').hidden&&!(TRI()&&WCARD)) renderPage();      // 三讀的答案框開著：先不重畫（底線在三讀裡本來就不顯示）
 }
 // 一段文字裡收藏過的地方：[起, 迄, 'ph'|'vw', 編號]（句型優先，不重疊）
 function ulRanges(text){
@@ -2736,17 +2771,18 @@ function phrWatch(id,n,rc,bid){ n=n||0; if(n>60) return; setTimeout(async()=>{ t
     if(!WCARD&&!NOTEEL&&!$('dlg').open&&(!bid||(BOOK&&BOOK.meta.id===bid))) phCard(y,rc||{left:innerWidth/2-190,top:120,bottom:140,right:innerWidth/2});
     return; } }catch(e){} phrWatch(id,n+1,rc,bid); },n<5?2000:4000); }
 // 點文章裡的底線
-async function vwCard(v,rc,page){ hideCard(); const d=document.createElement('div'); d.className=page?'wcard wpage':'wcard'; if(!page) d.setAttribute('role','dialog'); let r=v.m?{t:v.m}:null, ai=null, conf=false, col=null, synB=false;
+// tri：三讀第一遍的答案框（同一張卡片，上面多這一句的意思和你猜的對不對，下面是加入字典／關閉）；v.un＝還沒收藏的字
+async function vwCard(v,rc,page,tri){ hideCard(); const d=document.createElement('div'); d.className=page?'wcard wpage':tri?'wcard trans':'wcard'; if(!page) d.setAttribute('role','dialog'); let r=v.m?{t:v.m}:null, ai=null, conf=false, col=null, synB=false;
   const live=()=>WCARD===d||VPAGE===d;
   const loadCol=async(force)=>{ if(v.w.split(/\s+/).length>3) return; col='busy'; if(live()) draw(); try{ col=await api.get('/api/colloc?w='+encodeURIComponent(v.w)+'&ctx='+encodeURIComponent((v._ctx||v.ctx||'').slice(0,300))+(force?'&force=1':'')); }catch(e){ col={err:e.message}; } if(live()) draw(); };
-  const draw=()=>{ const en=(r&&r.en)||{}; if(page) d.innerHTML=vwPageHtml(v,r,ai,col,synB,conf); else d.innerHTML=`<div class="hd"><span class="hw" style="color:var(--vw)">${esc(v.w)}</span><button type="button" class="ib ghost saybtn" data-say title="發音" aria-label="發音">${ICSAY}</button><span class="grow"></span><span class="tag vwc">◆ 我的單字</span></div>${en.phonetic?`<div class="phon">${esc(en.phonetic)}</div>`:''}
-    ${meaningHtml(r,(()=>{ const f=formsHtml(v); return f?`<div><div class="lab">詞性變化</div>${f}</div>`:''; })())}${ai?`<div class="aibox">${ai==='busy'?'<span class="note"><span class="spin"></span>AI 解釋中…</span>':ai.err?`<span class="err">${esc(ai.err)}</span>`:`<div><b>${esc(ai.pos||'')}</b> ${esc(ai.zh||'')}</div>${ai.note?`<div class="note">${esc(ai.note)}</div>`:''}`}</div>`:''}
+  const draw=()=>{ const en=(r&&r.en)||{}; if(page) d.innerHTML=vwPageHtml(v,r,ai,col,synB,conf); else d.innerHTML=`<div class="hd"><span class="hw"${v.un?'':' style="color:var(--vw)"'} lang="en">${esc(v.w)}</span><button type="button" class="ib ghost saybtn" data-say title="發音" aria-label="發音">${ICSAY}</button><span class="grow"></span>${v.un?'':'<span class="tag vwc">◆ 我的單字</span>'}</div>${en.phonetic?`<div class="phon">${esc(en.phonetic)}</div>`:''}
+    ${tri?tri.top:''}${meaningHtml(r,(()=>{ const f=formsHtml(v); return f?`<div><div class="lab">詞性變化</div>${f}</div>`:''; })())}${ai?`<div class="aibox">${ai==='busy'?'<span class="note"><span class="spin"></span>AI 解釋中…</span>':ai.err?`<span class="err">${esc(ai.err)}</span>`:`<div><b>${esc(ai.pos||'')}</b> ${esc(ai.zh||'')}</div>${ai.note?`<div class="note">${esc(ai.note)}</div>`:''}`}</div>`:''}
     ${synHtml(v.syn,v.w.includes(' ')?'也可以說':'同義詞',synB)}${relHtml('v',v)}${colHtml(col)}
     ${v.note?`<div><div class="lab">我的筆記</div><div>${esc(v.note)}</div></div>`:''}
-    ${v.ctx?`<div><div class="lab">收藏時的句子</div><div class="ctx">${ctxBold(v.ctx,v.k)}</div></div>`:''}
+    ${v.ctx?`<div><div class="lab">${v.un?'文章裡的句子':'收藏時的句子'}</div><div class="ctx">${ctxBold(v.ctx,v.k)}</div></div>`:''}
     <div class="note">${v.title?`收藏自〈${esc(v.title)}〉`:''}${v.forgot?`・已經忘記 ${v.forgot} 次`:''}</div>
-    <div class="acts">${conf?`<span class="note">確定移除？所有書裡這個字的底線都會消失</span><button type="button" class="small" data-no>取消</button><button type="button" class="small danger" data-yes>移除</button>`:
-      `<button type="button" class="small primary" data-rev title="又忘了：忘記次數 +1，字典頁會排在前面">${ICREV.replace('class="i"','class="i" style="display:inline-block;vertical-align:-3px;width:14px;height:14px"')} 加入複習</button><button type="button" class="small" data-aiex>AI 解釋</button><span class="grow"></span><button type="button" class="ib ghost" data-del title="移除收藏" aria-label="移除收藏">${ICTRASH}</button>`}</div>`;
+    <div class="acts">${v.un?'<button type="button" class="small" data-aiex>AI 解釋</button>':conf?`<span class="note">確定移除？所有書裡這個字的底線都會消失</span><button type="button" class="small" data-no>取消</button><button type="button" class="small danger" data-yes>移除</button>`:
+      `<button type="button" class="small primary" data-rev title="又忘了：忘記次數 +1，字典頁會排在前面">${ICREV.replace('class="i"','class="i" style="display:inline-block;vertical-align:-3px;width:14px;height:14px"')} 加入複習</button><button type="button" class="small" data-aiex>AI 解釋</button><span class="grow"></span><button type="button" class="ib ghost" data-del title="移除收藏" aria-label="移除收藏">${ICTRASH}</button>`}</div>${tri?tri.foot:''}`;
     d.querySelector('[data-say]').onclick=()=>say(v.w,en.audio);
     const q=s=>d.querySelector(s);
     if(q('[data-rev]')) q('[data-rev]').onclick=async()=>{ const j=await api.post('/api/vocab/review',{k:v.k}); v.forgot=j.forgot; toast('已加入複習（忘記 '+j.forgot+' 次）'); draw(); };
@@ -2757,13 +2793,14 @@ async function vwCard(v,rc,page){ hideCard(); const d=document.createElement('di
     if(q('[data-no]')) q('[data-no]').onclick=()=>{ conf=false; draw(); };
     if(q('[data-yes]')) q('[data-yes]').onclick=async()=>{ await api.post('/api/vocab/del',{k:v.k}); hideCard(); toast('已移除'); if(page) VOPEN=null; await loadMarks(); if(!$('vLib').hidden){ renderLib(true); if(page) scrollTo(0,VPY); } }; };
   // 舊的字還沒有同義詞：第一次打開才請 AI 找（存起來，下次不用再找）
-  const loadSyn=async(force)=>{ synB=true; if(live()) draw(); try{ const j=await api.post('/api/vocab/syn',{k:v.k,force:!!force}); v.syn=j.syn||[]; const o=(VLIST||[]).find(x=>x.k===v.k); if(o) o.syn=v.syn; }catch(e){ v.syn={err:e.message}; } synB=false; if(live()) draw(); };
+  const loadSyn=async(force)=>{ synB=true; if(live()) draw(); try{ const j=await api.post('/api/vocab/syn',Object.assign({k:v.k,force:!!force},v.un?{w:v.w,ctx:v.ctx}:{})); v.syn=j.syn||[]; const o=(VLIST||[]).find(x=>x.k===v.k); if(o) o.syn=v.syn; }catch(e){ v.syn={err:e.message}; } synB=false; if(live()) draw(); };
   if(page){ VPAGE=d; draw(); $('vLib').innerHTML=''; $('vLib').appendChild(d); } else { draw(); placeCard(d,rc); }
   // 詞性變化：只有單字頁用（舊的字第一次打開才請 AI 找，存起來）
-  const loadForms=async(force)=>{ v._fb=true; if(live()) draw(); try{ const j=await api.post('/api/vocab/forms',{k:v.k,force:!!force}); v.forms=j.forms||[]; const o=(VLIST||[]).find(x=>x.k===v.k); if(o) o.forms=v.forms; }catch(e){ v.forms={err:e.message}; } v._fb=false; if(live()) draw(); };
+  const loadForms=async(force)=>{ v._fb=true; if(live()) draw(); try{ const j=await api.post('/api/vocab/forms',Object.assign({k:v.k,force:!!force},v.un?{w:v.w}:{})); v.forms=j.forms||[]; const o=(VLIST||[]).find(x=>x.k===v.k); if(o) o.forms=v.forms; }catch(e){ v.forms={err:e.message}; } v._fb=false; if(live()) draw(); };
   d.addEventListener('click',e=>{ if(e.target.closest('[data-formre]')) loadForms(true); });
+  if(tri) d.addEventListener('click',tri.on);
   loadCol(false); if(v.syn==null||(v.syn&&v.syn.err)) loadSyn(false); if(!v.w.includes(' ')&&(v.forms==null||(v.forms&&v.forms.err))) loadForms(false);
-  if(!r||!r.en){ try{ r=await api.get('/api/meaning?w='+encodeURIComponent(v.w)); }catch(e){} if(live()) draw(); } }
+  if(!v.nolook&&(!r||!r.en)){ try{ r=await api.get('/api/meaning?w='+encodeURIComponent(v.w)); }catch(e){} if(live()) draw(); } }
 /* 我的字典：點單字打開一整頁（跟小卡片同樣的資料，排成固定的格式） */
 let VOPEN=null, VPAGE=null, VPY=0, VHIST=[];     // VOPEN：單字的 k，或 'p:'+句子 id；VHIST：從串連點進來的上一頁
 function vocabSorted(q){ const L=(VLIST||[]).filter(v=>!q||[v.w,v.m,v.ctx,v.title].join(' ').toLowerCase().includes(q));

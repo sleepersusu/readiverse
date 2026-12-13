@@ -2604,11 +2604,11 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, rv_dict.vocab_update(k, forgot=(v.get('forgot') or 0) + 1, forgotT=int(time.time() * 1000)))
             if act == 'note': return self.send(200, rv_dict.vocab_update(k, note=str(j.get('note') or '')[:2000]) or {})
             if act == 'forms':                                 # 詞性變化（舊的字第一次打開單字頁才補）
-                try: return self.send(200, {'forms': rv_dict.vocab_forms(k, force=bool(j.get('force')))})
+                try: return self.send(200, {'forms': rv_dict.vocab_forms(k, force=bool(j.get('force')), w=str(j.get('w') or '')[:80])})
                 except ValueError as e: return self.err(404, str(e))
                 except RuntimeError as e: return self.err(502, str(e))
             if act == 'syn':                                   # 同義詞（舊的字第一次打開單字卡才補）
-                try: return self.send(200, {'syn': rv_dict.vocab_syn(k, force=bool(j.get('force')))})
+                try: return self.send(200, {'syn': rv_dict.vocab_syn(k, force=bool(j.get('force')), w=str(j.get('w') or '')[:80], ctx=str(j.get('ctx') or '')[:600])})
                 except ValueError as e: return self.err(404, str(e))
                 except RuntimeError as e: return self.err(502, str(e))
             if act == 'quiz':                                  # 測驗：記下考過幾次；不知道的「忘記」+1（跟加入複習一樣）

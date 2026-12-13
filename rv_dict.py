@@ -671,6 +671,37 @@ def _quiet(f, *a):
     except Exception: pass
 
 
+# 三讀第一遍送出時：在背景先把每個字的小視窗內容查好（字典、同義詞、詞性變化、搭配詞），點開就看得到。
+# 一次最多 3 個字同時問；搭配詞一個一個查（Google Books 查太快會被擋）。查過的都有存，不會重問
+WARMQ = {}
+
+
+def _warm_put(name, n, job):
+    with LOCK:
+        q = WARMQ.get(name)
+        if q is None:
+            q = WARMQ[name] = queue.Queue()
+            def run():
+                while True: _quiet(*q.get())
+            for _ in range(n): threading.Thread(target=run, daemon=True).start()
+    q.put(job)
+
+
+def warm_cards(items):
+    seen = set()
+    for x in (items or [])[:80]:
+        if not isinstance(x, dict): continue
+        w = re.sub(r'\s+', ' ', str(x.get('w') or '')).strip()[:80]; k = wkey(w); ctx = str(x.get('ctx') or '')[:600]
+        if not k or k in seen: continue
+        seen.add(k); n = len(k.split())
+        _warm_put('ai', 3, (vocab_syn, k, False, w, ctx))
+        if n > 4: continue                              # 長片語：小視窗只有同義說法
+        _warm_put('ai', 3, (lookup, w))
+        if n == 1: _warm_put('ai', 3, (vocab_forms, k, False, w))
+        if n <= 3: _warm_put('col', 1, (colloc, w, ctx[:300]))
+    return len(seen)
+
+
 def vocab_update(k, **kw):
     with LOCK:
         L = vocab(); v = next((x for x in L if x['k'] == k), None)

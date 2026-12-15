@@ -837,6 +837,9 @@ mark.noted{--nb:color-mix(in srgb,var(--pink,var(--ink)) 55%,transparent)}
 .trib .res{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
 .trib .why{color:var(--pmuted)}
 .trib .phr span[lang]{font-family:var(--f-read);color:var(--pink)}
+.trib .triss{margin:2px 0 6px}.trib .triss span[lang]{font-family:var(--f-read);color:var(--pink)}
+.trib .trty{display:inline-block;font-size:11px;line-height:1.5;border:1px solid var(--pmuted);border-radius:999px;padding:0 7px;color:var(--pmuted)}
+.trib .res.lv-wrong,.trib .res.lv-none{font-weight:600}
 .trib .lk,.triend .lk{all:unset;cursor:pointer;font-size:12px;color:var(--pmuted);text-decoration:underline;text-underline-offset:3px;margin-left:8px}
 .trib .lk:hover,.triend .lk:hover{color:var(--pink)}
 .triend{font-family:var(--f-zh);font-size:13px;color:var(--pmuted);border-top:1px solid var(--pline);padding-top:10px;margin-top:14px;text-indent:0}
@@ -2422,7 +2425,7 @@ $('sheet').addEventListener('mouseleave',()=>document.querySelectorAll('#sheet .
    第一遍：不看中文、不查字典，不確定的字點一下、自己猜；整篇最後按「送出」（一次問 AI，結果存起來），跳回文章，意思寫在字的上面，點字打開完整的字典卡片，可以加入字典
    第二遍：長段落切成 2 句左右一格，用中文寫你的理解（可以跳過）；整篇最後按「送出」才打開中文，AI 說一樣／大致／誤會，哪裡誤會、哪個片語造成的
    第三遍：選起字詞標「又忘了／不懂／片語／被動／固定用法」，同時收進我的字典或句子收藏 */
-const TRI_TAGS=['又忘了','不懂','片語','被動','固定用法'], TRI_LV={same:'一樣',close:'大致',wrong:'誤會'};
+const TRI_TAGS=['又忘了','不懂','片語','被動','固定用法'], TRI_LV={same:'一樣',close:'大致',wrong:'誤會',none:'看不懂'}, TRI_TY={word:'單字',phrase:'片語',structure:'句子結構',reference:'指代',logic:'邏輯'};
 let TRIV=null; const TRB={}, TRE={};
 function triS(){ const T=ST.tri=ST.tri&&typeof ST.tri==='object'?ST.tri:{}; T.u=T.u||{}; T.c=T.c||{}; T.t=T.t||{}; T.pass=[1,2,3].includes(T.pass)?T.pass:1; return T; }
 function TRI(){ return ST&&ST.tri&&ST.tri.on&&BOOK&&BOOK.meta.hasText&&MODE==='text'?triS().pass:0; }
@@ -2472,8 +2475,10 @@ function triBox(i,ch){ const id=ch.id, T=triS(), k=ch.k, c=T.c[k]||{}, r=c.r;
     return `<div class="trib done" data-tri-i="${id}">
       <div class="trl"><span class="trk">我寫的</span><span class="trv mine">${esc(c.mine||'')}<button type="button" class="lk" data-tredit="${id}">重寫</button></span></div>
       ${zh?`<div class="trl"><span class="trk">中文</span><span class="trv">${esc(zh)}</span></div>`:''}
-      <div class="trl"><span class="trk">比對</span><span class="trv"><span class="res">${TRI_LV[r.level]||'大致'}</span></span></div>
+      <div class="trl"><span class="trk">比對</span><span class="trv"><span class="res lv-${r.level||'close'}">${TRI_LV[r.level]||'大致'}</span></span></div>
       ${r.why?`<div class="trl"><span class="trk"></span><span class="trv why">${esc(r.why)}</span></div>`:''}
+      ${(r.issues||[]).length?`<div class="trl"><span class="trk">原因</span><span class="trv">${r.issues.map(x=>`<div class="triss"><span class="trty">${TRI_TY[x.type]||x.type}</span> <span lang="en">${esc(x.en)}</span><div class="why">${esc(x.why)}</div></div>`).join('')}</span></div>`:''}
+      ${(r.words||[]).map(x=>`<div class="trl phr"><span class="trk">單字</span><span class="trv"><span lang="en">${esc(x.en)}</span>　${esc(x.zh||'')}<button type="button" class="lk" data-trsave="${esc(x.en)}" data-trctx="${i}">收進字典</button></span></div>`).join('')}
       ${(r.phrases||[]).map(x=>`<div class="trl phr"><span class="trk">片語</span><span class="trv"><span lang="en">${esc(x.en)}</span>　${esc(x.zh||'')}<button type="button" class="lk" data-trsave="${esc(x.en)}" data-trctx="${i}">收進字典</button></span></div>`).join('')}</div>`; }
   return `<div class="trib" data-tri-i="${id}"><textarea data-trm="${id}" rows="1" placeholder="用中文寫大意（可以跳過）" aria-label="我的理解">${esc(c.mine||'')}</textarea></div>`; }
 // 一頁最後一行：這頁（最後一頁是整篇）的進度、答案、下一遍
@@ -2489,8 +2494,8 @@ function triEnd(p){ const P=TRI(); if(!P) return ''; const V=visPages(), last=p=
   if(P===2){ if(!last) return ''; return wrap(triEnd2()); }      // 跟第一遍一樣：整篇最後才有「送出」
   let n=0; scope.forEach(q=>paras(q).forEach((t,i)=>{ n+=(T.t[mkey(q,i)]||[]).length; }));
   return wrap(`${last?'這篇':'這頁'}標了 ${n} 處${n?'，也收進了我的字典和句子收藏':''}${last?`<button type="button" class="go" data-trdone>完成三讀</button>`:''}`); }
-function triEnd2(){ const L=triCells(visPages()), A=L.filter(x=>x.r), N=L.filter(x=>x.mine&&!x.r), lv={same:0,close:0,wrong:0}; A.forEach(x=>lv[x.r.level]=(lv[x.r.level]||0)+1);
-  const res=A.length?`已對照 ${A.length} / ${L.length} 格：一樣 ${lv.same}　大致 ${lv.close}　誤會 ${lv.wrong}`:`寫了 ${N.length} / ${L.length} 格`, next='<button type="button" class="go" data-trgo="3">開始第三遍</button>';
+function triEnd2(){ const L=triCells(visPages()), A=L.filter(x=>x.r), N=L.filter(x=>x.mine&&!x.r), lv={same:0,close:0,wrong:0,none:0}; A.forEach(x=>lv[x.r.level]=(lv[x.r.level]||0)+1);
+  const res=A.length?`已對照 ${A.length} / ${L.length} 格：一樣 ${lv.same}　大致 ${lv.close}　誤會 ${lv.wrong}${lv.none?`　看不懂 ${lv.none}`:''}`:`寫了 ${N.length} / ${L.length} 格`, next='<button type="button" class="go" data-trgo="3">開始第三遍</button>';
   if(TRB.c) return `<span class="spin"></span>對照中… ${TRB.c[0]} / ${TRB.c[1]}`;
   return res+(N.length?`${A.length?`，還有 ${N.length} 格沒送出`:''}<button type="button" class="small primary" data-trcmp>送出，看對照</button>${TRE.c?` <span class="err">${esc(TRE.c)}</span>`:''}`:(A.length?'<button type="button" class="go" data-trback>回文章看對照</button>':'')+next); }
 function triItems(pages){ const T=triS(), out=[]; pages.forEach(p=>paras(p).forEach((t,i)=>{ if(!isTxt(t)) return; (T.u[mkey(p,i)]||[]).forEach(r=>{ const w=t.slice(r[0],r[1]).trim(); out.push({p,i,r,w,g:r[2]||'',sent:sentenceAt(t,r[0]),ans:triAns(r)}); }); })); return out; }

@@ -713,19 +713,32 @@ def tri_compare(items):
         if cl(x.get('zh'), 9): y['reference'] = cl(x['zh'], 2000)
         L.append(y)
     if not L: raise ValueError('先寫下你的理解')
-    key = 'c' + hashlib.sha1(json.dumps(L, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+    # 寫「看不懂」「?」這類：直接算看不懂（AI 不能說成大致），但一樣要分析為什麼難、列出單字片語
+    NOPE = re.compile(r'^\s*(看不懂|不懂|沒看懂|看沒有懂|不知道|不清楚|不太懂|不會|完全不懂|\?+|？+|…+|\.\.\.)\s*[。.!！?？]*\s*$')
+    for y in L: y['dunno'] = bool(NOPE.match(y['mine']))
+    key = 'c2' + hashlib.sha1(json.dumps(L, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+    TYPES = ('word', 'phrase', 'structure', 'reference', 'logic')
     def make():
-        j = ai_json('An English learner (Taiwanese) read an article WITHOUT a translation and wrote, in Chinese, what they think each passage says.\n'
-                    'Items (JSON; "text" = the passage, "mine" = their understanding, "before" = the text just before it, only for context, "reference" = a reference translation if given): %s\n'
+        j = ai_json('An English learner (Taiwanese, about IELTS band 6) read an article WITHOUT a translation and wrote, in Chinese, what they think each passage says.\n'
+                    'Items (JSON; "text" = the passage, "mine" = their understanding, "before" = the text just before it, only for context, "reference" = a reference translation if given, '
+                    '"dunno" = true when they wrote that they did not understand it at all): %s\n'
                     'They were asked to write only the GIST (大意), not a translation. For EACH item decide whether they UNDERSTOOD "text". '
                     'Leaving out details, examples, names or numbers is NOT a mistake, and neither is a term that already implies the detail (e.g. 同卵 already means "from one egg"). '
-                    'Never blame them for leaving out things that are only in "before".\n'
+                    'Never blame them for leaving out things that are only in "before". '
+                    'If "dunno" is true, or what they wrote is only a word or two / clearly a guess that does not express the passage, the level MUST be "none" - never "close".\n'
                     'Reply with ONLY a JSON list, one object per item in the same order: {"n": the item number, '
                     '"zh": a natural Traditional Chinese translation of "text" only (台灣用語), or "" if the item has a "reference", '
-                    '"level": "same" (the gist is right and nothing is misread) | "close" (the gist is right but something they wrote is off, or the main point of one of the sentences is missing) | "wrong" (they misread the main point or say the opposite), '
-                    '"why": if not "same", 1-2 short Traditional Chinese sentences: only the part that is misread or the main point that is missing, and what it really means (quote their words in 「」; do not comment on what is right); if "same", "", '
-                    '"phrases": up to 3 English phrases / words FROM "text" that caused the misunderstanding (exact wording, base form if it is a verb phrase), each {"en", "zh" (short Traditional Chinese)}; [] if "same"}'
-                    % json.dumps(L, ensure_ascii=False), list, 180)
+                    '"level": "same" (the gist is right and nothing is misread) | "close" (the gist is right but something they wrote is off, or the main point of one of the sentences is missing) | '
+                    '"wrong" (they misread the main point or say the opposite) | "none" (they did not understand it / wrote nothing meaningful), '
+                    '"why": if not "same", 1-2 short Traditional Chinese sentences: what they misread or missed and what it really means (quote their words in 「」); if "same", "", '
+                    '"issues": if not "same", the REASONS this passage was misread or not understood, most important first (at most 4), each {"type": "word" (a word they probably do not know) | '
+                    '"phrase" (an idiom, collocation or fixed expression) | "structure" (sentence structure: fronted phrase, inversion, reduced clause, long subject, what goes with what) | '
+                    '"reference" (what it/they/this/their refers to) | "logic" (contrast, cause, concession, negation, comparison), "en": the exact words from "text", '
+                    '"why": 1-2 short Traditional Chinese sentences: what it means here and why it makes the passage hard (for "dunno" items: what most likely blocked them)}; [] if "same", '
+                    '"words": up to 4 single words FROM "text" worth learning for this passage (the ones a band-6 learner may not know), each {"en" (dictionary form), "zh" (short Traditional Chinese meaning in this context)}, '
+                    '"phrases": up to 4 phrases / collocations FROM "text" worth learning (exact wording, base form if it is a verb phrase), each {"en", "zh"}} '
+                    '- give "words" and "phrases" for every item that is not "same".'
+                    % json.dumps(L, ensure_ascii=False), list, 240)
         by = {}
         for k, y in enumerate(j):
             if isinstance(y, dict): by.setdefault(y['n'] if isinstance(y.get('n'), int) else k, y)
@@ -733,9 +746,14 @@ def tri_compare(items):
         for x in L:
             y = by.get(x['n'])
             if not y: R.append(None); continue
-            lv = str(y.get('level') or '').strip().lower(); lv = lv if lv in ('same', 'close', 'wrong') else 'close'
-            P = [{'en': str(z.get('en') or '')[:80], 'zh': str(z.get('zh') or '')[:40]} for z in (y.get('phrases') or []) if isinstance(z, dict) and z.get('en')][:3]
-            R.append({'zh': '' if x.get('reference') else str(y.get('zh') or '')[:2400], 'level': lv, 'why': str(y.get('why') or '')[:400] if lv != 'same' else '', 'phrases': P if lv != 'same' else []})
+            lv = str(y.get('level') or '').strip().lower(); lv = lv if lv in ('same', 'close', 'wrong', 'none') else 'close'
+            if x['dunno']: lv = 'none'
+            V = lambda k, n: [{'en': str(z.get('en') or '')[:80], 'zh': str(z.get('zh') or '')[:40]} for z in (y.get(k) or []) if isinstance(z, dict) and z.get('en')][:n]
+            I = [{'type': z.get('type') if z.get('type') in TYPES else 'word', 'en': str(z.get('en') or '')[:160], 'why': str(z.get('why') or '')[:300]}
+                 for z in (y.get('issues') or []) if isinstance(z, dict) and (z.get('en') or z.get('why'))][:4]
+            bad = lv != 'same'
+            R.append({'zh': '' if x.get('reference') else str(y.get('zh') or '')[:2400], 'level': lv, 'why': str(y.get('why') or '')[:400] if bad else '',
+                      'issues': I if bad else [], 'words': V('words', 4) if bad else [], 'phrases': V('phrases', 4) if bad else []})
         if not any(R): raise RuntimeError('AI 沒有回答，再試一次')
         return {'items': R}
     return _tri_cached(key, make)

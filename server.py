@@ -904,6 +904,59 @@ def used_pages(state):
     return u
 
 
+def split_glued_title(b, d):
+    """舊的文章：很長的標題被黏在第一段前面。打開時分開；中文翻譯、畫線、筆記、三讀的標記一起搬到對的段落。搬不準的就整篇不動"""
+    T = re.sub(r'\s+', ' ', str(b.get('title') or '')).strip(); n = len(T)
+    if n <= 40: return
+    with LOCK:
+        pages = read_json(os.path.join(d, 'pages.json')) or []
+        k = next((i for i, x in enumerate(pages[0]) if is_text(x)), None) if pages else None
+        x = pages[0][k] if k is not None else ''; rest = x[n:]
+        if not x.startswith(T) or len(rest) < 40 or not re.match(r'\s+[A-Z“‘"\']', rest): return
+        cut = n + len(rest) - len(rest.lstrip()); sp = os.path.join(d, 'state.json')
+        st = read_json(sp, {}) or {}; old = json.dumps(st, sort_keys=True); tri = st.get('tri') if isinstance(st.get('tri'), dict) else {}
+        def move(M, spans):
+            """「0:段」的資料：後面的段落往後移一段；黏住的那一段照位置分到標題或內文。分不了就丟 ValueError"""
+            out = {}
+            for q, v in (M or {}).items():
+                P = q.split(':')
+                if P[0] != '0' or not v: out[q] = v; continue
+                i = int(P[1])
+                if i < k: out[q] = v
+                elif i > k: out[':'.join(['0', str(i + 1)] + P[2:])] = v
+                elif not spans: raise ValueError('整段的筆記')
+                else:
+                    for m in v:
+                        if m[1] <= n: out.setdefault(q, []).append(m)
+                        elif m[0] >= cut: out.setdefault('0:%d' % (i + 1), []).append([m[0] - cut, m[1] - cut] + list(m[2:]))
+                        else: raise ValueError('跨過標題的標記')
+            return out
+        try:
+            for f in ('marks', 'gmarks', 'tmarks'):
+                if st.get(f): st[f] = move(st[f], True)
+            for f in ('paraNotes', 'tparaNotes'):
+                if st.get(f): st[f] = move(st[f], False)
+            for f in ('u', 't'):
+                if tri.get(f): tri[f] = move(tri[f], True)
+            if tri.get('c'): tri['c'] = move(tri['c'], False)
+            for f, mk in (('notes', 'marks'), ('gnotes', 'gmarks'), ('tnotes', 'tmarks')):      # 筆記記著自己在第幾段：照它的畫線搬
+                at = {str(m[3]): int(q.split(':')[1]) for q, v in (st.get(mk) or {}).items() if q.startswith('0:') for m in v if len(m) > 3 and m[3]}
+                for nid, N in (st.get(f) or {}).items():
+                    if isinstance(N, dict) and N.get('page') == 0 and isinstance(N.get('i'), int) and N['i'] >= k:
+                        if nid in at: N['i'] = at[nid]
+                        elif N['i'] > k: N['i'] += 1
+                        else: raise ValueError('找不到筆記的畫線')
+        except (ValueError, TypeError, IndexError): return
+        zh = st.get('zh') or {}; Z = zh.get('0')
+        if Z:
+            m = re.match(r'\s*(?:\[\d+\]\s*)?([^。！？]{4,90})[。！？]\s*(\S[\s\S]{8,})$', str(Z[k] or '')) if isinstance(Z, list) and len(Z) == len(pages[0]) else None
+            if m: zh['0'] = Z[:k] + [m.group(1), m.group(2)] + Z[k + 1:]
+            else: zh.pop('0')                                  # 分不開：這一頁下次再翻
+        if isinstance(st.get('zhm'), dict): st['zhm'] = {q: v for q, v in st['zhm'].items() if not q.startswith('0:')}   # 中文上的畫線：下次打開會重新對
+        if json.dumps(st, sort_keys=True) != old: write_json(sp, st)
+        pages[0][k:k + 1] = [T, rest.strip()]; save_pages(d, pages)
+
+
 def _hkey(s):
     """頁首的比對用：去掉前後的頁碼（「78 EMOTIONALLY CHARGED」），中間的數字保留（Questions 1-7 和 8-13 不一樣）"""
     s = re.sub(r'^\s*\d{1,4}\s+|\s+\d{1,4}\s*$', '', s.lower())
@@ -1041,6 +1094,14 @@ def is_icon(x):
     return isinstance(x, dict) and x.get('t') != 'table' and 0 < (x.get('w') or 999) < 120 and 0 < (x.get('h') or 999) < 120
 
 
+def long_title(x, first=False):
+    """很長的標題（沒有句號，但不是沒寫完的句子，不能跟下一段接起來）：大部分的字都大寫開頭；first＝整篇的第一段，短短一句就算"""
+    x = x.strip()
+    if len(x) > 220 or re.search(r'(,|\b(with|of|the|an?|and|or|for|to|in|on|at|by|from|as|is|are|that))$', x, re.I) or re.match(r'\[?\d{1,3}[.\]]\s', x): return False   # 停在 with、of：標題還沒完；「7. Chaudhry…」：參考文獻
+    W = [w for w in re.findall(r"[A-Za-z][\w’'-]*", x) if len(w) >= 4]
+    return len(W) >= 3 and sum(w[0].isupper() for w in W) >= 0.75 * len(W) or (first and len(x) <= 160 and not re.search(r'[.!?]\s', x))
+
+
 def clean_pages(pages, frozen=()):
     """回傳清理過的 pages；frozen 裡的頁不動"""
     pages = strip_print_artifacts([list(pg) for pg in pages]); n = len(pages); frozen = set(frozen)
@@ -1128,7 +1189,7 @@ def clean_pages(pages, frozen=()):
         out = []
         for x in pg:
             prev = out[-1].strip() if out and is_text(out[-1]) else ''
-            cont = is_text(x) and prev and not re.search(r'[.!?:;"”’)\]—–]$', prev) and (re.match(r'[a-z]', x) or (len(prev) > 60 and re.search(r'[a-z,]$', prev)))
+            cont = is_text(x) and prev and not re.search(r'[.!?:;"”’)\]—–]$', prev) and (re.match(r'[a-z]', x) or (len(prev) > 60 and re.search(r'[a-z,]$', prev) and not long_title(prev, p == 0 and len(out) == 1)))
             if cont:
                 out[-1] = (out[-1][:-1] if re.search(r'[A-Za-z]-$', out[-1]) else out[-1] + ' ') + x
             else: out.append(x)
@@ -2816,6 +2877,8 @@ class H(BaseHTTPRequestHandler):
                 ix = load_index(); b = find_book(ix, bid)
             if not b: return self.err(404, '找不到這本書')
             if sub == '' and m == 'GET':
+                try: split_glued_title(b, d)
+                except Exception as e: print('split_glued_title', e)
                 return self.send(200, {'meta': b, 'pages': read_json(os.path.join(d, 'pages.json'), None),
                                        'state': read_json(os.path.join(d, 'state.json'), {}) or {}})
             if sub == 'pages' and m == 'GET':
